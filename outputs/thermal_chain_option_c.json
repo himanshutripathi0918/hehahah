@@ -1,0 +1,79 @@
+{
+ "assumptions": {
+  "k_axial_w_mk": [
+   30.4,
+   "Drake et al. 2014, J. Power Sources 252, 298-304 (26650 cell, axial)"
+  ],
+  "k_pad_w_mk": [
+   3.0,
+   "typical 3 W/mK silicone gap pad (e.g. Bergquist Gap Pad 3000 class), assumed"
+  ],
+  "t_pad_m": [
+   0.001,
+   "assumed 1 mm pad"
+  ],
+  "h_contact_w_m2k": [
+   2000.0,
+   "assumed plate-to-case contact conductance with TIM, bolted"
+  ],
+  "h_ext_still_w_m2k": [
+   10.0,
+   "natural convection ~5 + radiation ~5 W/m2K at ~40 C surface, assumed"
+  ],
+  "h_ext_ride_w_m2k": [
+   25.0,
+   "riding airflow over an exposed finned base, ~3 m/s, assumed"
+  ],
+  "fin_area_ratio": [
+   3.0,
+   "finned base area / plain base area, assumed"
+  ],
+  "h_ext_fan_w_m2k": [
+   50.0,
+   "small axial fan blowing over external fins (outside the sealed box), assumed"
+  ],
+  "fin_area_ratio_fan": [
+   6.0,
+   "larger external fin pack for the fan design: fin area / base area, assumed"
+  ]
+ },
+ "areas_m2": {
+  "cell_lateral_total": 0.5530035592371237,
+  "cell_bottoms_total": 0.041494793904621755,
+  "box_outer": 0.203896,
+  "base": 0.058776
+ },
+ "R_internal_k_per_w": {
+  "cell_axial": 0.028063127313926132,
+  "gap_pad": 0.008033136255587141,
+  "plate_case_contact": 0.008506873553831496,
+  "total": 0.044603137123344766
+ },
+ "cases": {
+  "sealed box, still air": {
+   "UA_ext_w_per_k": 2.03896,
+   "UA_total_w_per_k": 1.8689868377254697,
+   "h_eff_w_m2k": 3.379701281315013
+  },
+  "sealed box + finned base, still air": {
+   "UA_ext_w_per_k": 3.21448,
+   "UA_total_w_per_k": 2.811393892307809,
+   "h_eff_w_m2k": 5.083862201874734
+  },
+  "sealed box + finned base in riding airflow": {
+   "UA_ext_w_per_k": 5.8594,
+   "UA_total_w_per_k": 4.645349069026884,
+   "h_eff_w_m2k": 8.400215498495541
+  },
+  "sealed box + fan over external fins (Option C, Round 2 revision)": {
+   "UA_ext_w_per_k": 19.084,
+   "UA_total_w_per_k": 10.308953854036213,
+   "h_eff_w_m2k": 18.641749554483088
+  }
+ },
+ "h20_requirement": {
+  "UA_total_w_per_k": 11.060071184742474,
+  "UA_ext_needed_w_per_k": 21.828249414867734,
+  "note": "external hA the case must reach for effective h = 20 W/m2K"
+ }
+}

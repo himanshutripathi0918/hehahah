@@ -13,17 +13,23 @@ from .layout import evaluate_layout
 from .pack_sizing import DOD, PackDesign, flat, size_pack
 from .presets import E2W_WH_PER_KM, PRESETS, build
 
+# Option C (Round 2 revision): cells sealed in an IPX7 housing on an aluminium conduction plate; a small fan
+# blows over a finned plate OUTSIDE the seal. h_eff = 18.64 W/m2K on the cell lateral area comes from the
+# resistance chain in scripts/thermal_chain_option_c.py (outputs/thermal_chain_option_c.json); every link
+# in that chain is assumed or literature-based, not measured.
+SEALED_PLATE_FAN_H = 18.64
 COOLING_PRESETS.setdefault("sealed_plate", ThermalConfig(
-    "cell_h", 20.0, open_air_cooling=False,
-    label="sealed IP67 housing + aluminium conduction plate, effective h = 20 W/m2K (assumed, needs test)"))
+    "cell_h", SEALED_PLATE_FAN_H, open_air_cooling=False,
+    label="sealed IPX7 housing + Al conduction plate + fan over external fins, effective h = 18.6 W/m2K "
+          "(resistance-chain estimate, assumed inputs, needs test)"))
 
 # Placeholder prices: NOT market data. Shown as editable inputs in the UI.
 COST_DEFAULTS = {
     "cell_price_inr": {"INR21700-50E": 350.0, "IFR26650-33A": 250.0, "ANR26650M1-B": 600.0, "IFR26650-3200": 220.0},
     "bop_bms_enclosure_inr": 6000.0,
-    "cooling_extra_inr": {"passive": 0.0, "forced_air": 1500.0, "forced_air_high": 2500.0, "sealed_plate": 2500.0,
+    "cooling_extra_inr": {"passive": 0.0, "forced_air": 1500.0, "forced_air_high": 2500.0, "sealed_plate": 4000.0,
                           "round1_passive": 0.0, "round1_forced": 1500.0},
-    "fan_power_w": {"forced_air": 6.0, "forced_air_high": 15.0, "round1_forced": 6.0},
+    "fan_power_w": {"forced_air": 6.0, "forced_air_high": 15.0, "round1_forced": 6.0, "sealed_plate": 6.0},
     "round_trip_eff": 0.95,
     "note": "Placeholder assumptions for illustration. Replace with supplier quotes before any cost claim.",
 }
@@ -35,12 +41,12 @@ DESIGNS: Dict[str, dict] = {
                  "parallel": 9, "cooling": "forced_air", "origin": "Round 1 Option A (deck's pick for e-2W)"},
     "option_b": {"label": "Option B: 15S13P LFP 33A, passive", "cell": "IFR26650-33A", "series": 15,
                  "parallel": 13, "cooling": "passive", "origin": "Round 1 Option B"},
-    "option_c": {"label": "Option C: 13S9P NMC 50E, sealed conduction plate", "cell": "INR21700-50E", "series": 13,
+    "option_c": {"label": "Option C: 13S9P NMC 50E, sealed, Al plate + fan-cooled external fins", "cell": "INR21700-50E", "series": 13,
                  "parallel": 9, "cooling": "sealed_plate", "origin": "New in Round 2: sealed alternative to Option A"},
 }
 
-COOLING_MASS_KG = {"passive": 0.0, "forced_air": 0.6, "forced_air_high": 0.9, "sealed_plate": 0.9,
-                   "round1_passive": 0.0, "round1_forced": 1.0}  # assumed hardware mass (fan/duct, plate/fins)
+COOLING_MASS_KG = {"passive": 0.0, "forced_air": 0.6, "forced_air_high": 0.9, "sealed_plate": 1.5,
+                   "round1_passive": 0.0, "round1_forced": 1.0}  # assumed hardware mass (fan/duct, plate/fins); sealed_plate = plate 0.9 + fan/duct 0.6
 
 DEFAULT_WEIGHTS = {
     "e2w": {"wh_per_kg": 0.35, "thermal_margin": 0.25, "life_years": 0.20, "cost_per_kwh": 0.20},
@@ -50,8 +56,8 @@ HIGHER_IS_BETTER = {"wh_per_kg": True, "thermal_margin": True, "life_years": Tru
                     "served_fraction": True}
 
 NEXT_STEP = {
-    ("e2w", "option_c"): "Bench next: HPPC on the 50E to replace assumed R0/R1, then measure the effective h of a "
-                         "sealed plate housing on a 1S9P sub-block at 35 and 45 C before any 13S9P build.",
+    ("e2w", "option_c"): "Bench next: HPPC on the 50E to replace assumed R0/R1, then measure the effective h of the "
+                         "sealed plate + fan-over-fins housing on a 1S9P sub-block at 35 and 45 C before any 13S9P build.",
     ("e2w", "baseline"): "Bench next: HPPC on the 50E and a passive 1S9P thermal test; confirm regen blocking above 45 C.",
     ("stationary_ess", "option_b"): "Bench next: obtain the PLB IFR26650-33A OEM datasheet, run HPPC and a 25/45 C "
                                     "cycle-ageing check, and replace placeholder prices with quotes.",
@@ -344,7 +350,7 @@ def reconcile() -> dict:
         for label, rth in [("Deck passive R_th", 0.35), ("Deck forced R_th", 0.12)]:
             cooling.append({"pack": f"{S}S{P}P {key}", "scenario": label, "rth_pack_k_w": rth,
                             "equivalent_h_w_m2k": 1.0 / (rth * NA), "source": "Round 1 deck"})
-        for label, h in [("Blueprint natural h", 8.0), ("Sealed plate h_eff (new)", 20.0),
+        for label, h in [("Blueprint natural h", 8.0), ("Option C h_eff (resistance chain)", SEALED_PLATE_FAN_H),
                          ("Blueprint forced h", 45.0), ("Blueprint max forced h", 75.0)]:
             cooling.append({"pack": f"{S}S{P}P {key}", "scenario": label, "rth_pack_k_w": 1.0 / (h * NA),
                             "equivalent_h_w_m2k": h, "source": "Blueprint / VoltTwin"})

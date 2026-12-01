@@ -53,10 +53,10 @@
       "note": "V_nom x Ah (nameplate, not integrated)"
     },
     "energy_usable_wh": {
-      "value": 1872.9711000000002,
+      "value": 1904.741736382054,
       "unit": "Wh",
       "kind": "derived",
-      "note": "nameplate x DoD 0.90 (DoD is a project choice)"
+      "note": "0.2C energy inside the enforced DoD window (SOC 100 -> 10 %): S x P x Q x mean(OCV - I_0.2C R) over the window"
     },
     "r_cell_eff_mohm": {
       "value": 25.0,
@@ -200,13 +200,13 @@
       "t_cell_peak_c": 56.32384199783733,
       "t_cell_min_c": 35.0,
       "t_rise_peak_k": 21.323841997837327,
-      "v_cell_min_v": 2.508187031864794,
+      "v_cell_min_v": 2.5081870318647415,
       "v_cell_max_v": 4.13238,
       "ah_discharged": 44.124500000001355,
       "ah_charged": 0.0,
       "cell_ah_throughput": 4.902722222222316,
-      "energy_terminal_wh": 2084.959716348559,
-      "energy_ocv_wh": 2141.3551250000237,
+      "energy_terminal_wh": 2039.812341348558,
+      "energy_ocv_wh": 2096.2077500000196,
       "heat_ohmic_j": 122299.85555608469,
       "heat_polarization_j": 80412.8825487711,
       "heat_reversible_j": 198306.44722365617,
@@ -214,7 +214,7 @@
       "heat_to_ambient_conv_j": 227624.364123098,
       "heat_to_ambient_rad_j": 0.0,
       "rc_stored_energy_j": 315.68785400868467,
-      "electrical_balance_residual_j": -4.6566128730773926e-09,
+      "electrical_balance_residual_j": -1.5832483768463135e-08,
       "rc_balance_residual_j": -4.954813587560352,
       "round_trip_loss_j": 202712.7381048558
     },
@@ -229,32 +229,32 @@
   "charge": {
     "stop_reason": "CV_TAPER_COMPLETE",
     "summary": {
-      "duration_s": 6882.0,
-      "soc_end": 0.9956854346683325,
-      "t_cell_end_c": 33.264108142121124,
+      "duration_s": 6674.0,
+      "soc_end": 0.9978918096618488,
+      "t_cell_end_c": 33.17541344895403,
       "t_cell_peak_c": 35.0,
       "t_cell_min_c": 32.66050393651108,
       "t_rise_peak_k": 0.0,
-      "v_cell_min_v": 3.48381,
+      "v_cell_min_v": 3.400915263157895,
       "v_cell_max_v": 4.2,
       "ah_discharged": 0.0,
-      "ah_charged": 39.49972766887378,
-      "cell_ah_throughput": 4.388858629874579,
-      "energy_terminal_wh": -1977.2962847255492,
-      "energy_ocv_wh": -1948.527387423574,
-      "heat_ohmic_j": 62223.64920226956,
-      "heat_polarization_j": 41346.38720688338,
-      "heat_reversible_j": -171055.99595517907,
+      "ah_charged": 39.59702880608787,
+      "cell_ah_throughput": 4.399669867342761,
+      "energy_terminal_wh": -1941.3842282821045,
+      "energy_ocv_wh": -1912.2468361318954,
+      "heat_ohmic_j": 63027.720870871686,
+      "heat_polarization_j": 41868.66546783043,
+      "heat_reversible_j": -171405.47456195168,
       "heat_busbar_j": 0.0,
-      "heat_to_ambient_conv_j": -53370.55490368401,
+      "heat_to_ambient_conv_j": -51672.46268341918,
       "heat_to_ambient_rad_j": 0.0,
-      "rc_stored_energy_j": 1.5933608333023717,
-      "electrical_balance_residual_j": 1.129956217482686e-08,
-      "rc_balance_residual_j": -3.599482887296121,
-      "round_trip_loss_j": 103570.03640915293
+      "rc_stored_energy_j": 2.1570934521995198,
+      "electrical_balance_residual_j": 1.1474185157567263e-08,
+      "rc_balance_residual_j": -3.9316914136696552,
+      "round_trip_loss_j": 104896.38633870211
     },
     "violations": [],
-    "charge_time_min": 114.7
+    "charge_time_min": 111.23333333333333
   },
   "ageing": {
     "model": "Illustrative NMC: anchored to 50E datasheet (80 % @ 500 cyc), x2 per +10 K, plating penalty < 15 C",

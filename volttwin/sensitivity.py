@@ -15,7 +15,7 @@ from .pack_sizing import DOD
 from .compare import COST_DEFAULTS, DEFAULT_WEIGHTS, DESIGNS, compare, run_mission, score_parts
 
 E2W_DCIR_MOHM = [20.0, 25.0, 31.0, 37.5]   # -20 %, Stage 1 nominal, Phase 1 benchmark, +50 %
-E2W_H_EFF = [10.0, 15.0, 20.0, 30.0]       # sealed plate effective h (W/m2K); 20 = nominal assumption
+E2W_H_EFF = [10.0, 15.0, 18.64, 30.0]      # Option C effective h (W/m2K); 18.64 = resistance-chain nominal
 E2W_AMBIENT = [35.0, 40.0, 45.0]
 E2W_DUDT_SCALE = [1.0, 0.0]                # entropic coefficient: blueprint curve vs none (largest thermal unknown)
 
@@ -108,7 +108,7 @@ def e2w_option_c(ambients: Optional[List[float]] = None, dcirs: Optional[List[fl
                     + f". Option C beats the baseline in {len(rows) - len(rev)} cases; the baseline scores higher in "
                     f"{len(base_wins)}" + (f" (all with weak plate cooling, h_eff {weak_h} W/m2K)" if base_wins else "") + "; "
                     f"both designs fail in {len(both_fail)}."),
-        "note": "Ranges are team-chosen plausible spreads, not measured distributions. h_eff = 20 W/m2K and "
+        "note": "Ranges are team-chosen plausible spreads, not measured distributions. h_eff = 18.64 W/m2K (resistance chain) and "
                 "dU/dT scale 1 are the nominal assumptions; scale 0 removes reversible heat entirely.",
     }
 

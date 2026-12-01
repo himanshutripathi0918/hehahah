@@ -11,9 +11,9 @@
       "t_peak_c": 59.58023750000001
     },
     "full_model_1C_discharge_peak_c": 60.00510738422302,
-    "full_model_1C_charge_peak_c": 37.15044849820753,
+    "full_model_1C_charge_peak_c": 37.369033489687,
     "full_model_charge_stop": "CV_TAPER_COMPLETE",
-    "full_model_charge_time_min": 64.13333333333334,
+    "full_model_charge_time_min": 58.8,
     "checks_status": "REJECTED",
     "fails": [
       "SIM_PEAK_TEMPERATURE"
@@ -35,9 +35,9 @@
       "t_peak_c": 43.42751
     },
     "full_model_1C_discharge_peak_c": 48.110136090713134,
-    "full_model_1C_charge_peak_c": 36.2242126000663,
+    "full_model_1C_charge_peak_c": 36.36752148322173,
     "full_model_charge_stop": "CV_TAPER_COMPLETE",
-    "full_model_charge_time_min": 64.23333333333333,
+    "full_model_charge_time_min": 58.833333333333336,
     "checks_status": "REJECTED",
     "fails": [
       "AIS156_IPX7_COOLING"
@@ -59,9 +59,9 @@
       "t_peak_c": 49.86485
     },
     "full_model_1C_discharge_peak_c": 42.4897467731578,
-    "full_model_1C_charge_peak_c": 39.069790002710576,
+    "full_model_1C_charge_peak_c": 39.07132428135275,
     "full_model_charge_stop": "CV_TAPER_COMPLETE",
-    "full_model_charge_time_min": 55.666666666666664,
+    "full_model_charge_time_min": 55.56666666666667,
     "checks_status": "REJECTED",
     "fails": [
       "MASS_CELLS_ONLY",

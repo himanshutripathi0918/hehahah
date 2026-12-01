@@ -19,7 +19,7 @@ def test_charge_tests_reported_for_both_missions():
 
 def test_charge_finding_fails_when_standard_charge_overheats():
     # sealed pack in 45 C air with no entropic cooling: 0.5C charge must hit the 45 C charge limit
-    r = run_mission("INR21700-50E", 13, 9, "e2w_discharge", cooling="sealed_plate", h_override=20.0,
+    r = run_mission("INR21700-50E", 13, 9, "e2w_discharge", cooling="sealed_plate", h_override=18.64,
                     ambient_c=45.0, cell_overrides={"dudt_scale": 0.0}, max_points=50)
     ids = {f["id"]: f["severity"] for f in r["checks"]["findings"]}
     assert ids.get("CHARGE_STANDARD_0P5C") == "fail"
