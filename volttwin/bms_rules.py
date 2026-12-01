@@ -134,7 +134,7 @@ def check_design(ctx: DesignContext) -> dict:
                       f"{ctx.sensor_count} temperature sensors vs >= 4 (blueprint reading of AIS-156 Amd 3 Phase 2; "
                       "confirm against the standard text)", ctx.sensor_count, 4))
         out.append(_f("AIS156_IPX7_COOLING", "fail" if ctx.cooling_open_air else "pass", "ais156_advisory",
-                      "Open forced-air over cells is incompatible with a sealed IPX7/IP67 e-2W pack"
+                      "Open forced-air over cells is incompatible with a sealed IPX7 e-2W pack"
                       if ctx.cooling_open_air else "Cooling concept is compatible with a sealed enclosure",
                       ctx.cooling_open_air, False))
         out.append(_f("AIS156_ACTIVE_PARALLEL_PROTECTION",
