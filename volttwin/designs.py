@@ -7,7 +7,7 @@ from . import ageing
 from .bms_rules import DesignContext, check_design
 from .cells import cell_with_overrides
 from .ecm_thermal import COOLING_PRESETS, ThermalConfig, constant_current, simulate
-from .pack_sizing import PackDesign, flat, size_pack
+from .pack_sizing import DOD, PackDesign, flat, size_pack
 
 # Round 1 deck: 35 C ambient, 1C charge, 55 C / 15 kg limits, 90 % DoD
 ROUND1_DESIGNS = {
@@ -46,7 +46,7 @@ def _cooling(name: str, h_override: Optional[float]) -> ThermalConfig:
 def evaluate_design(cell_key: str, series: int, parallel: int, *, mission: str = "e2w",
                     cooling: str = "passive", h_override: Optional[float] = None,
                     ambient_c: float = 35.0, discharge_c_rate: float = 1.0, charge_c_rate: float = 0.5,
-                    sensor_count: int = 4, cell_gap_mm: float = 2.0, dod: float = 0.9,
+                    sensor_count: int = 4, cell_gap_mm: float = 2.0, dod: float = DOD,
                     cycles_per_day: float = 1.0, bop_mass_fraction: float = 0.28,
                     mass_limit_kg: Optional[float] = 15.0, pack_cost_inr: Optional[float] = None,
                     cell_overrides: Optional[dict] = None, include_radiation: bool = False,

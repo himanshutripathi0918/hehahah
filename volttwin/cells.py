@@ -13,6 +13,7 @@ Nothing in this file is a measurement made by Team OceanX.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
+from functools import cached_property
 from typing import Dict, List
 
 import numpy as np
@@ -34,8 +35,13 @@ SOC_GRID = np.array([0.0, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 
 OCV_NMC = np.array([3.00, 3.30, 3.45, 3.55, 3.62, 3.67, 3.73, 3.81, 3.90, 3.99, 4.08, 4.13, 4.19])
 OCV_LFP = np.array([2.50, 2.95, 3.10, 3.20, 3.24, 3.26, 3.28, 3.29, 3.30, 3.31, 3.33, 3.36, 3.55])
 
-OCV_SOURCE = ("Generic chemistry-typical OCV curve (assumed). Replace with low-rate "
-              "(C/20) OCV test or PyBaMM-fitted curve for the selected cell.")
+OCV_SOURCE = ("Generic chemistry-typical OCV shape (assumed), level-calibrated so that a 0.2C full "
+              "discharge returns the datasheet nameplate (V_nom x Q). Replace with a low-rate (C/20) OCV "
+              "test or a PyBaMM-fitted curve for the selected cell.")
+
+
+def _trapz(y, x):
+    return float(np.sum((y[1:] + y[:-1]) * np.diff(x)) / 2.0)
 
 
 @dataclass
@@ -54,7 +60,7 @@ class Cell:
     def soc_grid(self) -> np.ndarray:
         return SOC_GRID
 
-    @property
+    @cached_property
     def ocv_table(self) -> np.ndarray:
         """Generic chemistry shape with end points pinned to this cell's window:
         OCV(0) = V_min + 0.10 V and OCV(1) = V_max, so a CV charge at V_max tapers
@@ -62,6 +68,14 @@ class Cell:
         tab = (OCV_NMC if self.chemistry == "NMC" else OCV_LFP).copy()
         tab[0] = self.v("v_min") + 0.10
         tab[-1] = self.v("v_max")
+        # Energy calibration (Round 2 revision): shift the interior points by one constant so that the
+        # mean OCV over 0-100 % SOC equals V_nom + I_0.2C x (R0 + R1). A 0.2C full discharge then
+        # delivers the datasheet nameplate energy V_nom x Q, instead of the uncalibrated generic shape's
+        # 3.733 V mean (which let a 2081 Wh pack deliver 2090 Wh).
+        target = self.v("v_nom") + 0.2 * self.v("q_ah") * (self.v("r0_mohm") + self.v("r1_mohm")) / 1000.0
+        bump = np.zeros_like(tab); bump[1:-1] = 1.0
+        delta = (_trapz(tab, SOC_GRID) - target) / _trapz(bump, SOC_GRID)
+        tab[1:-1] -= delta
         return tab
 
     def ocv(self, soc: float) -> float:

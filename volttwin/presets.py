@@ -65,7 +65,7 @@ PRESETS: Dict[str, dict] = {
         "dt": 1.0,
         "builder": e2w_drive_cycle,
         "description": "Repeated 120 s micro-trips: 1.6C / 1.2C pulses, 0.6-0.7C cruise, -0.25C regen, idle. "
-                       "Runs until the first hard stop (normally V_MIN_CUTOFF = end of range). Synthetic, assumed.",
+                       "Runs until the first hard stop (normally DOD_LIMIT: SOC reaches the 10 % floor of the 90 % DoD window). Synthetic, assumed.",
     },
     "solar_storage": {
         "label": "Stationary solar day (charge + storage)",

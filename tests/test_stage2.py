@@ -56,7 +56,7 @@ def test_safety_limits_still_stop_rest_segments():
 # ---------------------------------------------------------------- mission presets
 def test_e2w_preset_end_to_end():
     r = run_mission("INR21700-50E", 13, 9, "e2w_discharge", cooling="passive")
-    assert r["sim"]["stop_reason"] in ("V_MIN_CUTOFF", "SOC_EMPTY")
+    assert r["sim"]["stop_reason"] in ("V_MIN_CUTOFF", "SOC_EMPTY", "DOD_LIMIT")
     i = r["sim"]["series"]["i_pack_a"]
     assert max(i) == pytest.approx(1.6 * 44.1) and min(i) == pytest.approx(-0.25 * 44.1)
     assert r["kpi"]["delivered_wh"] == pytest.approx(r["sim"]["summary"]["energy_terminal_wh"])

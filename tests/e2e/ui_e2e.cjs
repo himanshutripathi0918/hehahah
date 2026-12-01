@@ -40,7 +40,7 @@ function check(name, cond, detail = "") {
   await page.waitForSelector("#stop-reason", { timeout: 20000 });
   const r1 = await page.getAttribute("#stop-reason", "data-reason");
   check("e2w: run finished with a named stop reason", !!r1, r1);
-  check("e2w: ends on end-of-energy, not a safety trip", ["V_MIN_CUTOFF", "SOC_EMPTY"].includes(r1), r1);
+  check("e2w: ends on end-of-energy, not a safety trip", ["V_MIN_CUTOFF", "SOC_EMPTY", "DOD_LIMIT"].includes(r1), r1);
   for (const id of ["c-v", "c-i", "c-soc", "c-t"]) check(`e2w: chart ${id} drawn`, (await canvasInked(id)) > 500);
   const st1 = await page.evaluate(() => window.VoltTwin.state.lastRun);
   check("e2w: current goes both ways (discharge pulses and regen)", Math.max(...st1.sim.series.i_pack_a) > 60 && Math.min(...st1.sim.series.i_pack_a) < 0);

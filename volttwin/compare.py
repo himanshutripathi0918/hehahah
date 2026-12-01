@@ -10,7 +10,7 @@ from .bms_rules import DesignContext, check_design
 from .cells import CELLS, Cell, cell_with_overrides
 from .ecm_thermal import COOLING_PRESETS, Segment, ThermalConfig, constant_current, simulate
 from .layout import evaluate_layout
-from .pack_sizing import PackDesign, flat, size_pack
+from .pack_sizing import DOD, PackDesign, flat, size_pack
 from .presets import E2W_WH_PER_KM, PRESETS, build
 
 COOLING_PRESETS.setdefault("sealed_plate", ThermalConfig(
@@ -59,8 +59,8 @@ NEXT_STEP = {
 NEXT_STEP_DEFAULT = "Bench next: HPPC on the selected cell to replace assumed ECM parameters, then a sub-block thermal test."
 
 MISSION_DUTY = {  # for ageing / cost; assumed
-    "e2w": {"cycles_per_day": 1.0, "dod": 0.8},
-    "stationary_ess": {"cycles_per_day": 1.0, "dod": 0.8},
+    "e2w": {"cycles_per_day": 1.0, "dod": DOD},
+    "stationary_ess": {"cycles_per_day": 1.0, "dod": DOD},
 }
 
 
@@ -95,8 +95,9 @@ def run_mission(cell_key: str, series: int, parallel: int, preset: str, *, cooli
     th = ThermalConfig(base.mode, h_override if h_override is not None else base.h_w_m2k, base.rth_k_per_w,
                        base.include_radiation, base.open_air_cooling, base.label)
     segs = build(preset, fs["capacity_ah"])
+    soc_floor = 1.0 - duty["dod"]  # DoD enforced: usable window is SOC 100 % -> (1 - DoD)
     sim = simulate(cell, series, parallel, segs, ambient_c=ta, soc0=pr["soc0"], thermal=th, dt=pr["dt"],
-                   max_points=max_points)
+                   max_points=max_points, soc_min=soc_floor)
     s = sim.summary
     N = series * parallel
     # mission KPIs
@@ -113,7 +114,7 @@ def run_mission(cell_key: str, series: int, parallel: int, preset: str, *, cooli
         kpi["load_served_ah"] = s["ah_discharged"]
         kpi["unserved_ah"] = round(max(0.0, demand_ah - s["ah_discharged"]), 3)
         kpi["curtailed_intervals"] = sum(1 for e in sim.events if e["event"] == "CV_TAPER_COMPLETE")
-        kpi["load_shed_events"] = sum(1 for e in sim.events if e["event"] in ("V_MIN_CUTOFF", "SOC_EMPTY"))
+        kpi["load_shed_events"] = sum(1 for e in sim.events if e["event"] in ("V_MIN_CUTOFF", "SOC_EMPTY", "DOD_LIMIT"))
         kpi["soc_end"] = s["soc_end"]
     # mean cell temperature for ageing
     ts = sim.series["t_cell_c"]
@@ -159,20 +160,26 @@ def run_mission(cell_key: str, series: int, parallel: int, preset: str, *, cooli
             elif f["severity"] == "fail":
                 checks["n_fail"] += 1
                 checks["status"] = "REJECTED"
-    # ---- charging-time tests (brief indicator): CC-CV from 10 % SOC, cell starting at ambient
+    # ---- charging-time tests (brief indicator): CC-CV from the DoD floor (10 % SOC).
+    # standard / fast: cell starts at ambient. post_trip: 0.5C starting at the cell temperature at the end
+    # of the mission (informational: logged, not a pass/fail check).
     charge = {}
-    for name, c_rate, fail_sev in [("standard_0p5c", 0.5, "fail"), ("fast_1c", 1.0, "warn")]:
+    t_end_mission = s["t_cell_end_c"]
+    for name, c_rate, fail_sev, t_start in [("standard_0p5c", 0.5, "fail", ta), ("fast_1c", 1.0, "warn", ta),
+                                            ("post_trip_0p5c", 0.5, None, t_end_mission)]:
         q_pack = fs["capacity_ah"]
         ch = simulate(cell, series, parallel,
                       constant_current(-c_rate * q_pack, 4.0 * 3600.0 / c_rate, cv_hold=True),
-                      ambient_c=ta, soc0=0.10, thermal=th, dt=2.0, max_points=200)
+                      ambient_c=ta, t0_c=t_start, soc0=soc_floor, thermal=th, dt=2.0, max_points=200)
         ok = ch.stop_reason.value in ("CV_TAPER_COMPLETE", "SOC_FULL")
         charge[name] = {"c_rate": c_rate, "current_a": c_rate * q_pack, "stop_reason": ch.stop_reason.value,
-                        "time_min": ch.stop_time_s / 60.0, "soc_end": ch.summary["soc_end"],
-                        "t_peak_c": ch.summary["t_cell_peak_c"], "completed": ok}
+                        "time_min": ch.stop_time_s / 60.0, "soc_start": soc_floor, "soc_end": ch.summary["soc_end"],
+                        "t_start_c": t_start, "t_peak_c": ch.summary["t_cell_peak_c"], "completed": ok}
+        if fail_sev is None:
+            continue
         if ok:
-            sev, msg = "pass", (f"{c_rate:g}C CC-CV charge 10->100 % in {ch.stop_time_s / 60:.0f} min, "
-                                f"peak {ch.summary['t_cell_peak_c']:.1f} C (ambient {ta:g} C)")
+            sev, msg = "pass", (f"{c_rate:g}C CC-CV charge {soc_floor * 100:.0f}->100 % in {ch.stop_time_s / 60:.0f} min, "
+                                f"peak {ch.summary['t_cell_peak_c']:.1f} C (start {t_start:.1f} C, ambient {ta:g} C)")
         else:
             sev, msg = fail_sev, (f"{c_rate:g}C charge stopped by {ch.stop_reason.value} after {ch.stop_time_s / 60:.0f} min "
                                   f"at SOC {ch.summary['soc_end'] * 100:.0f} % (ambient {ta:g} C)")
@@ -186,6 +193,11 @@ def run_mission(cell_key: str, series: int, parallel: int, preset: str, *, cooli
                 checks["status"] = "PASS_WITH_WARNINGS"
     kpi["charge_time_std_min"] = charge["standard_0p5c"]["time_min"] if charge["standard_0p5c"]["completed"] else None
     kpi["charge_time_fast_min"] = charge["fast_1c"]["time_min"] if charge["fast_1c"]["completed"] else None
+    kpi["charge_peak_std_c"] = charge["standard_0p5c"]["t_peak_c"]
+    kpi["charge_peak_fast_c"] = charge["fast_1c"]["t_peak_c"]
+    kpi["charge_post_trip_start_c"] = charge["post_trip_0p5c"]["t_start_c"]
+    kpi["charge_post_trip_peak_c"] = charge["post_trip_0p5c"]["t_peak_c"]
+    kpi["charge_post_trip_stop"] = charge["post_trip_0p5c"]["stop_reason"]
     fan_w = cst["fan_power_w"]
     kpi["fan_energy_wh"] = fan_w * sim.stop_time_s / 3600.0
     kpi["cooling_mass_kg"] = COOLING_MASS_KG.get(cooling, 0.0)

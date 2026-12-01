@@ -24,7 +24,7 @@ from .layout import evaluate_layout
 from .presets import PRESETS
 from .designs import ROUND1_DECK_VALUES, ROUND1_DESIGNS, evaluate_design, round1_steady_formula
 from .ecm_thermal import COOLING_PRESETS, Segment, ThermalConfig, simulate
-from .pack_sizing import PackDesign, size_pack
+from .pack_sizing import DOD, PackDesign, size_pack
 
 app = FastAPI(title="VoltTwin engineering core", version=__version__,
               description="Sizing, 1RC electro-thermal simulation, scenario ageing and advisory BMS checks "
@@ -38,7 +38,7 @@ class PackIn(BaseModel):
     cell_gap_mm: float = Field(2.0, ge=0)
     layout: Literal["inline", "staggered"] = "staggered"
     bop_mass_fraction: float = Field(0.28, ge=0, le=2)
-    dod: float = Field(0.9, gt=0, le=1)
+    dod: float = Field(DOD, gt=0, le=1)
     cell_overrides: Optional[Dict[str, float]] = None
 
 
@@ -68,7 +68,7 @@ class AgeIn(BaseModel):
     cell: str = "IFR26650-33A"
     cell_temp_c: float = 25.0
     c_rate: float = Field(0.5, gt=0)
-    dod: float = Field(0.9, gt=0, le=1)
+    dod: float = Field(DOD, gt=0, le=1)
     cycles_per_day: float = Field(1.0, ge=0)
     eol_loss_pct: float = Field(20.0, gt=0, lt=100)
     usable_energy_wh: Optional[float] = None
@@ -101,7 +101,7 @@ class EvalIn(BaseModel):
     charge_c_rate: float = Field(0.5, gt=0, le=5)
     sensor_count: int = 4
     cell_gap_mm: float = 2.0
-    dod: float = Field(0.9, gt=0, le=1)
+    dod: float = Field(DOD, gt=0, le=1)
     cycles_per_day: float = 1.0
     mass_limit_kg: Optional[float] = 15.0
     pack_cost_inr: Optional[float] = None

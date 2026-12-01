@@ -16,7 +16,9 @@ def test_reference_13s9p_50e_matches_hand_calc():
     assert s["v_min"] == pytest.approx(32.50, abs=1e-9)
     assert s["capacity_ah"] == pytest.approx(44.1, abs=1e-9)
     assert s["energy_nom_wh"] == pytest.approx(2081.079, abs=1e-6)
-    assert s["energy_usable_wh"] == pytest.approx(2081.079 * 0.9, abs=1e-6)  # 1873 Wh = deck "1.87 kWh"
+    # Round 2 revision: usable = 0.2C energy inside the 90 % DoD window on the calibrated OCV curve
+    assert s["energy_usable_wh"] == pytest.approx(1904.74, abs=0.05)
+    assert s["energy_usable_wh"] <= s["energy_nom_wh"]
     # 117 x 69.5 g = 8.1315 kg
     assert s["mass_cells_kg"] == pytest.approx(8.1315, abs=1e-9)
     # 9 x 9.8 A = 88.2 A continuous = 2.0C
@@ -57,7 +59,7 @@ def test_round1_lfp_option_b():
     assert s["v_nom"] == pytest.approx(48.0)
     assert s["capacity_ah"] == pytest.approx(42.9)
     assert s["energy_nom_wh"] == pytest.approx(2059.2)
-    assert s["energy_usable_wh"] == pytest.approx(1853.28)  # deck "1.85 kWh"
+    assert s["energy_usable_wh"] == pytest.approx(1882.31, abs=0.05)  # 0.2C energy in the 90 % DoD window
     # 195 x 88 g = 17.16 kg: cells alone exceed the 15 kg pack target
     assert s["mass_cells_kg"] == pytest.approx(17.16)
     assert s["joule_heat_1c_w"] == pytest.approx(195 * 3.3 ** 2 * 0.020)  # 42.47 W
@@ -80,3 +82,11 @@ def test_datasheet_values_are_labelled():
 def test_invalid_design_rejected(S, P, gap):
     with pytest.raises(ValueError):
         PackDesign(get_cell("INR21700-50E"), S, P, cell_gap_mm=gap)
+
+
+def test_full_window_usable_equals_nameplate():
+    """OCV calibration: a 0.2C discharge over the full window returns the datasheet nameplate."""
+    from volttwin.pack_sizing import usable_window_wh
+    for key, S, P in [("INR21700-50E", 13, 9), ("IFR26650-33A", 15, 13)]:
+        c = get_cell(key)
+        assert usable_window_wh(c, S, P, 1.0) == pytest.approx(S * c.v("v_nom") * P * c.v("q_ah"), rel=1e-6)

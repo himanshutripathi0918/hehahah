@@ -20,6 +20,11 @@ CU_RESISTIVITY = 1.72e-8  # ohm m (handbook)
 CU_DENSITY = 8960.0  # kg/m^3 (handbook)
 
 
+# Single project DoD (Round 2 revision): usable window = SOC 100 % -> 10 %. Used for sizing, for the
+# SOC floor enforced in compare.run_mission, and for ageing / cost. Round 1 also used 90 %.
+DOD = 0.90
+
+
 @dataclass
 class PackDesign:
     cell: Cell
@@ -31,7 +36,7 @@ class PackDesign:
     bop_mass_fraction: float = 0.28  # non-cell mass as fraction of cell mass (assumed)
     busbar_current_density_a_mm2: float = 3.0
     busbar_thickness_mm: float = 1.5
-    dod: float = 0.90  # usable fraction of nominal energy (project choice)
+    dod: float = DOD  # usable fraction of nominal energy (project choice, enforced in run_mission)
 
     def __post_init__(self):
         if self.series < 1 or self.parallel < 1:
@@ -54,6 +59,18 @@ def _d(v, unit, note=""):
 
 def _a(v, unit, note=""):
     return {"value": v, "unit": unit, "kind": "assumed", "note": note}
+
+
+def usable_window_wh(c, S: int, P: int, dod: float, n: int = 2001) -> float:
+    """Energy a 0.2C discharge delivers inside the DoD window (SOC 1 -> 1 - dod), using the calibrated
+    OCV curve. For dod = 1 this equals the nameplate V_nom x Q exactly (see Cell.ocv_table). It is above
+    nameplate x dod because the top of the window sits at higher OCV than the window's bottom."""
+    import numpy as np
+    z = np.linspace(1.0 - dod, 1.0, n)
+    ocv = np.interp(z, c.soc_grid, c.ocv_table)
+    drop = 0.2 * c.v("q_ah") * (c.v("r0_mohm") + c.v("r1_mohm")) / 1000.0
+    mean = float(np.sum((ocv[1:] + ocv[:-1]) * np.diff(z)) / 2.0) / dod - drop
+    return S * P * c.v("q_ah") * dod * mean
 
 
 def size_pack(d: PackDesign, r_cell_eff_mohm: Optional[float] = None) -> Dict[str, dict]:
@@ -97,7 +114,9 @@ def size_pack(d: PackDesign, r_cell_eff_mohm: Optional[float] = None) -> Dict[st
         "capacity_ah": _d(q, "Ah", "P x standard capacity"),
         "capacity_1c_ah": _d(q1c, "Ah", "P x rated/minimum capacity"),
         "energy_nom_wh": _d(e_nom, "Wh", "V_nom x Ah (nameplate, not integrated)"),
-        "energy_usable_wh": _d(e_nom * d.dod, "Wh", f"nameplate x DoD {d.dod:.2f} (DoD is a project choice)"),
+        "energy_usable_wh": _d(usable_window_wh(c, S, P, d.dod), "Wh",
+                               f"0.2C energy inside the enforced DoD window (SOC 100 -> {100 * (1 - d.dod):.0f} %): "
+                               f"S x P x Q x mean(OCV - I_0.2C R) over the window"),
         "r_cell_eff_mohm": (_a(r_cell * 1000, "mOhm", "effective DC resistance R0+R1 at 25 C")),
         "r_pack_mohm": _d(r_pack * 1000, "mOhm", "(S/P) x R_cell, cells only, no busbars/welds"),
         "i_1c_a": _d(i_1c, "A", "1C = pack capacity in A"),

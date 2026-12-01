@@ -45,6 +45,7 @@ class StopReason(str, Enum):
     V_MAX_CUTOFF = "V_MAX_CUTOFF"               # terminal cell voltage above datasheet maximum (CC charge, no CV)
     CV_TAPER_COMPLETE = "CV_TAPER_COMPLETE"     # CC-CV charge finished: current tapered below cutoff
     SOC_EMPTY = "SOC_EMPTY"
+    DOD_LIMIT = "DOD_LIMIT"                     # SOC reached the floor of the usable (DoD) window
     SOC_FULL = "SOC_FULL"
     OVERCURRENT_DISCHARGE = "OVERCURRENT_DISCHARGE"
     OVERCURRENT_CHARGE = "OVERCURRENT_CHARGE"
@@ -145,7 +146,7 @@ def simulate(cell: Cell, series: int, parallel: int, segments: List[Segment], *,
              r_temp_model: str = "linear_arrhenius", include_entropic: bool = True,
              include_polarization_heat: bool = True, r_busbar_ohm: float = 0.0,
              limits: Optional[Limits] = None, enforce_limits: bool = True,
-             max_points: int = 2000) -> SimResult:
+             max_points: int = 2000, soc_min: float = 0.0) -> SimResult:
     if series < 1 or parallel < 1:
         raise ValueError("series and parallel must be >= 1")
     if not 0.0 <= soc0 <= 1.0:
@@ -271,6 +272,13 @@ def simulate(cell: Cell, series: int, parallel: int, segments: List[Segment], *,
                     continue
                 if flag(StopReason.V_MAX_CUTOFF, f"V_cell {vcell:.3f} V > {lim.v_max} V"):
                     stop = StopReason.V_MAX_CUTOFF; done = True; break
+            # ---- DoD window floor (energy limit; soc_min = 1 - DoD when the caller enforces DoD) ----
+            if soc_min > 0.0 and i_cell > 0 and soc <= soc_min + 1e-12:
+                if rest_ok and enforce_limits:
+                    event("DOD_LIMIT", f"BMS disconnect at SOC floor {soc_min * 100:.0f} %")
+                    seg_rest = True
+                    continue
+                stop = StopReason.DOD_LIMIT; flag(stop, f"SOC reached the DoD floor {soc_min * 100:.0f} %"); done = True; break
             # ---- SOC bounds (physical, always enforced) ----
             if rest_ok and ((i_cell > 0 and soc <= 0.0) or (i_cell < 0 and soc >= 1.0)):
                 event("SOC_EMPTY" if i_cell > 0 else "SOC_FULL", "BMS disconnect")

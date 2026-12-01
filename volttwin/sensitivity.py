@@ -11,6 +11,7 @@ from __future__ import annotations
 import itertools
 from typing import Dict, List, Optional
 
+from .pack_sizing import DOD
 from .compare import COST_DEFAULTS, DEFAULT_WEIGHTS, DESIGNS, compare, run_mission, score_parts
 
 E2W_DCIR_MOHM = [20.0, 25.0, 31.0, 37.5]   # -20 %, Stage 1 nominal, Phase 1 benchmark, +50 %
@@ -143,7 +144,7 @@ def solar_ranking(ambients: Optional[List[float]] = None) -> dict:
                 cost = n_cells * price + COST_DEFAULTS["bop_bms_enclosure_inr"] + \
                     COST_DEFAULTS["cooling_extra_inr"].get(r["cooling_key"], 0.0)
                 efc = r["efc_to_eol"] * life_x
-                delivered_kwh = r["energy_usable_wh"] / 1000.0 * efc / 0.8 * COST_DEFAULTS["round_trip_eff"]
+                delivered_kwh = r["energy_usable_wh"] / 1000.0 * efc / DOD * COST_DEFAULTS["round_trip_eff"]
                 metrics[r["key"]] = {"cost_per_kwh": cost / delivered_kwh, "life_years": r["years_to_eol"] * life_x,
                                      "served_fraction": r["metrics"]["served_fraction"],
                                      "thermal_margin": r["metrics"]["thermal_margin"]}

@@ -10,6 +10,7 @@
     V_MIN_CUTOFF: ["energy", "Cell voltage reached the datasheet minimum (end of usable energy)"],
     V_MAX_CUTOFF: ["energy", "Cell voltage reached the datasheet maximum during charge"],
     SOC_EMPTY: ["energy", "Model capacity exhausted (SOC 0 %)"],
+    DOD_LIMIT: ["energy", "Usable window used up (SOC reached the 10 % DoD floor)"],
     SOC_FULL: ["energy", "Model capacity full (SOC 100 %)"],
     OVERCURRENT_DISCHARGE: ["safety", "Discharge current above the datasheet continuous limit"],
     OVERCURRENT_CHARGE: ["safety", "Charge current above the datasheet maximum"],
@@ -199,7 +200,7 @@
       <div class="stat"><b>${k.charge_time_std_min ? f(k.charge_time_std_min, 0) + " min" : chip("fail", r.charge.standard_0p5c.stop_reason)}</b><span>0.5C charge 10→100 %</span></div>
       <div class="stat"><b>${k.charge_time_fast_min ? f(k.charge_time_fast_min, 0) + " min" : chip("warn", r.charge.fast_1c.stop_reason)}</b><span>1C fast charge</span></div>
       <div class="stat"><b id="compute-ms">${f(r.compute_ms, 0)} ms</b><span>engine compute time</span></div>
-      <div class="stat"><b id="check-status" data-status="${esc(ck.status)}">${chip(ckCls, ck.status)}</b><span>${ck.n_fail} failed · ${ck.n_warn} warnings</span></div>`;
+      <div class="stat"><b id="check-status" data-status="${esc(ck.status)}">${chip(ckCls, ck.status)}</b><span>${ck.n_fail} failed · ${ck.n_warn} warning${ck.n_warn === 1 ? "" : "s"}</span></div>`;
   }
 
   function renderCharts(r) {
