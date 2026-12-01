@@ -65,9 +65,9 @@
   },
   {
    "pack": "13S9P INR21700-50E",
-   "scenario": "Option C h_eff (resistance chain)",
-   "rth_pack_k_w": 0.09701215801130858,
-   "equivalent_h_w_m2k": 18.64,
+   "scenario": "Sealed plate h_eff (assumed)",
+   "rth_pack_k_w": 0.09041533126653961,
+   "equivalent_h_w_m2k": 20.0,
    "source": "Blueprint / VoltTwin"
   },
   {
@@ -107,9 +107,9 @@
   },
   {
    "pack": "15S13P IFR26650-33A",
-   "scenario": "Option C h_eff (resistance chain)",
-   "rth_pack_k_w": 0.05075864499490417,
-   "equivalent_h_w_m2k": 18.64,
+   "scenario": "Sealed plate h_eff (assumed)",
+   "rth_pack_k_w": 0.047307057135250685,
+   "equivalent_h_w_m2k": 20.0,
    "source": "Blueprint / VoltTwin"
   },
   {
