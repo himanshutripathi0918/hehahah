@@ -1,0 +1,199 @@
+{
+ "lfp_cells": [
+  {
+   "cell": "IFR26650-33A",
+   "name": "PLB IFR26650-33A",
+   "source_quality": "datasheet",
+   "q_ah": 3.3,
+   "mass_g": 88.0,
+   "energy_15s13p_wh": 2059.2,
+   "mass_cells_15s13p_kg": 17.16,
+   "used_by": "Round 1 deck and research report; VoltTwin default LFP"
+  },
+  {
+   "cell": "ANR26650M1-B",
+   "name": "A123 ANR26650M1-B",
+   "source_quality": "datasheet",
+   "q_ah": 2.5,
+   "mass_g": 76.0,
+   "energy_15s13p_wh": 1608.75,
+   "mass_cells_15s13p_kg": 14.82,
+   "used_by": "Blueprint (did not see the deck): high-power 2.5 Ah"
+  },
+  {
+   "cell": "IFR26650-3200",
+   "name": "Generic IFR26650-3200 (vendor data)",
+   "source_quality": "vendor",
+   "q_ah": 3.2,
+   "mass_g": 84.0,
+   "energy_15s13p_wh": 1996.8000000000002,
+   "mass_cells_15s13p_kg": 16.38,
+   "used_by": "Blueprint alternative: vendor-only 3.2 Ah"
+  },
+  {
+   "cell": "IFR26650-33A (PLB detailed spec mass)",
+   "name": "PLB IFR26650-33A",
+   "source_quality": "datasheet",
+   "q_ah": 3.3,
+   "mass_g": 85.5,
+   "energy_15s13p_wh": 2059.2,
+   "mass_cells_15s13p_kg": 16.672500000000003,
+   "used_by": "Research report: still above 15 kg with the lighter mass"
+  }
+ ],
+ "cooling": [
+  {
+   "pack": "13S9P INR21700-50E",
+   "scenario": "Deck passive R_th",
+   "rth_pack_k_w": 0.35,
+   "equivalent_h_w_m2k": 5.166590358087978,
+   "source": "Round 1 deck"
+  },
+  {
+   "pack": "13S9P INR21700-50E",
+   "scenario": "Deck forced R_th",
+   "rth_pack_k_w": 0.12,
+   "equivalent_h_w_m2k": 15.069221877756602,
+   "source": "Round 1 deck"
+  },
+  {
+   "pack": "13S9P INR21700-50E",
+   "scenario": "Blueprint natural h",
+   "rth_pack_k_w": 0.226038328166349,
+   "equivalent_h_w_m2k": 8.0,
+   "source": "Blueprint / VoltTwin"
+  },
+  {
+   "pack": "13S9P INR21700-50E",
+   "scenario": "Sealed plate h_eff (new)",
+   "rth_pack_k_w": 0.09041533126653961,
+   "equivalent_h_w_m2k": 20.0,
+   "source": "Blueprint / VoltTwin"
+  },
+  {
+   "pack": "13S9P INR21700-50E",
+   "scenario": "Blueprint forced h",
+   "rth_pack_k_w": 0.0401845916740176,
+   "equivalent_h_w_m2k": 45.0,
+   "source": "Blueprint / VoltTwin"
+  },
+  {
+   "pack": "13S9P INR21700-50E",
+   "scenario": "Blueprint max forced h",
+   "rth_pack_k_w": 0.02411075500441056,
+   "equivalent_h_w_m2k": 75.0,
+   "source": "Blueprint / VoltTwin"
+  },
+  {
+   "pack": "15S13P IFR26650-33A",
+   "scenario": "Deck passive R_th",
+   "rth_pack_k_w": 0.35,
+   "equivalent_h_w_m2k": 2.703260407728611,
+   "source": "Round 1 deck"
+  },
+  {
+   "pack": "15S13P IFR26650-33A",
+   "scenario": "Deck forced R_th",
+   "rth_pack_k_w": 0.12,
+   "equivalent_h_w_m2k": 7.884509522541782,
+   "source": "Round 1 deck"
+  },
+  {
+   "pack": "15S13P IFR26650-33A",
+   "scenario": "Blueprint natural h",
+   "rth_pack_k_w": 0.11826764283812673,
+   "equivalent_h_w_m2k": 8.0,
+   "source": "Blueprint / VoltTwin"
+  },
+  {
+   "pack": "15S13P IFR26650-33A",
+   "scenario": "Sealed plate h_eff (new)",
+   "rth_pack_k_w": 0.047307057135250685,
+   "equivalent_h_w_m2k": 20.0,
+   "source": "Blueprint / VoltTwin"
+  },
+  {
+   "pack": "15S13P IFR26650-33A",
+   "scenario": "Blueprint forced h",
+   "rth_pack_k_w": 0.021025358726778087,
+   "equivalent_h_w_m2k": 45.0,
+   "source": "Blueprint / VoltTwin"
+  },
+  {
+   "pack": "15S13P IFR26650-33A",
+   "scenario": "Blueprint max forced h",
+   "rth_pack_k_w": 0.01261521523606685,
+   "equivalent_h_w_m2k": 75.0,
+   "source": "Blueprint / VoltTwin"
+  }
+ ],
+ "heat_benchmark": {
+  "rows": [
+   {
+    "case": "Stage 1 / Round 1: R_eff = R0 + R1 = 25 mOhm, 44.1 A",
+    "r_cell_mohm": 25.0,
+    "r_pack_mohm": 36.11111111111111,
+    "i_pack_a": 44.1,
+    "i_cell_a": 4.9,
+    "heat_w": 70.22925
+   },
+   {
+    "case": "Phase 1 benchmark: DCIR 31.0 mOhm, 44.1 A",
+    "r_cell_mohm": 31.0,
+    "r_pack_mohm": 44.77777777777778,
+    "i_pack_a": 44.1,
+    "i_cell_a": 4.9,
+    "heat_w": 87.08427
+   },
+   {
+    "case": "Phase 1 benchmark: DCIR 31.0 mOhm, 45 A",
+    "r_cell_mohm": 31.0,
+    "r_pack_mohm": 44.77777777777778,
+    "i_pack_a": 45.0,
+    "i_cell_a": 5.0,
+    "heat_w": 90.675
+   },
+   {
+    "case": "Instantaneous at load step: R0 only = 15 mOhm, 44.1 A",
+    "r_cell_mohm": 15.0,
+    "r_pack_mohm": 21.666666666666668,
+    "i_pack_a": 44.1,
+    "i_cell_a": 4.9,
+    "heat_w": 42.137550000000005
+   },
+   {
+    "case": "Blueprint: 30 mOhm, 44.1 A",
+    "r_cell_mohm": 30.0,
+    "r_pack_mohm": 43.333333333333336,
+    "i_pack_a": 44.1,
+    "i_cell_a": 4.9,
+    "heat_w": 84.27510000000001
+   }
+  ],
+  "rounding_note": "Exact value with 31 mOhm is 87.084 W. 87.09 W results from rounding the pack resistance to 44.78 mOhm first: 44.1^2 x 44.78 mOhm = 87.089 W.",
+  "current_note": "45 A is 1.02C (5.0 A per cell), not 1C. Heat scales with I^2, so 45 A gives (45/44.1)^2 = 1.041x the heat of 44.1 A at the same resistance.",
+  "ratio_note": "87.08 / 70.23 = 1.240 = 31 / 25. The only difference is the assumed cell resistance.",
+  "stage1_dcir_equivalent_mohm": {
+   "1 s pulse": 15.246900879716673,
+   "10 s pulse": 17.21199216928595,
+   "30 s pulse": 20.276334472589852,
+   "60 s pulse": 22.768698398515703,
+   "600 s pulse": 24.999996940976793
+  },
+  "dynamic_1c_25c": {
+   "mean_ohmic_w": 37.16823294317661,
+   "mean_polarization_w": 24.40931718628494,
+   "mean_irreversible_w": 61.57755012946155,
+   "mean_reversible_w": 53.432206209287585,
+   "mean_total_w": 115.00975633874914
+  },
+  "explanation": [
+   "Both numbers use the same formula, Q = N x I_cell^2 x R_cell = I_pack^2 x (S/P) R_cell. They differ only in R_cell.",
+   "Stage 1 uses the Round 1 effective resistance of 25 mOhm, split into R0 = 15 mOhm (instant ohmic) and R1 = 10 mOhm (polarization, tau 40 s). Both are assumptions.",
+   "DCIR is a pulse measurement: DCIR(t_p) = R0 + R1 (1 - exp(-t_p / tau1)), plus slower diffusion that a 1RC model leaves out. With Stage 1 parameters, a 10 s DCIR would read about 17.2 mOhm and a 30 s DCIR about 20.3 mOhm. A 31 mOhm DCIR is therefore a different, higher resistance assumption, not a different formula.",
+   "The 1 kHz ACIR in the Samsung datasheet (<= 14 +/- 5 mOhm) is closest to R0. It is not a DC resistance and must not be used for heat directly.",
+   "In the dynamic model, I^2 R0 heats instantly, V1^2/R1 builds up over about 2 minutes, R falls as the cell warms, and entropic heat (not in either hand number) is added. Its mean heat over a 1C discharge is reported below.",
+   "To run VoltTwin with the benchmark's resistance, set DCIR = 31 mOhm in the configurator. That splits it 60/40 into R0/R1 and reproduces 87.08 W in sizing."
+  ]
+ }
+}

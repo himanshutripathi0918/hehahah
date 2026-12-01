@@ -1,0 +1,207 @@
+[
+  {
+    "name": "e2w: run finished with a named stop reason",
+    "ok": true,
+    "detail": "SOC_EMPTY"
+  },
+  {
+    "name": "e2w: ends on end-of-energy, not a safety trip",
+    "ok": true,
+    "detail": "SOC_EMPTY"
+  },
+  {
+    "name": "e2w: chart c-v drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w: chart c-i drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w: chart c-soc drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w: chart c-t drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w: current goes both ways (discharge pulses and regen)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w: constraint table rendered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w: checks status shown",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "layout: clicking a cell adds a thermistor",
+    "ok": true,
+    "detail": "4 -> 5"
+  },
+  {
+    "name": "layout: clicking again removes it",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "layout: export downloads JSON",
+    "ok": true,
+    "detail": "volttwin_layout.json"
+  },
+  {
+    "name": "e2w compare: 4 designs compared",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w compare: recommends the sealed Option C",
+    "ok": true,
+    "detail": "option_c"
+  },
+  {
+    "name": "e2w compare: Option A rejected for open-air cooling",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w compare: Option B rejected for mass",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w compare: charging time shown for every design",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w compare: recommendation names the next bench step",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "e2w robustness: 32-case grid at 45 C ran",
+    "ok": true,
+    "detail": "16/32 feasible"
+  },
+  {
+    "name": "e2w robustness: shows design limits at 45 C (some cases fail)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "export: time-series CSV",
+    "ok": true,
+    "detail": "volttwin_e2w_discharge_timeseries.csv"
+  },
+  {
+    "name": "export: results JSON has mission result and comparison",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "export: comparison CSV",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar: run finished with a named stop reason",
+    "ok": true,
+    "detail": "COMPLETED"
+  },
+  {
+    "name": "solar: full 24 h day completed",
+    "ok": true,
+    "detail": "COMPLETED, 86400 s"
+  },
+  {
+    "name": "solar: LFP 15S13P selected by the preset",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar: battery charged (SOC rose above 90 %)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar: curtailment events logged",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar: chart c-v drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar: chart c-i drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar: chart c-soc drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar: chart c-t drawn",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "solar compare: recommends LFP Option B",
+    "ok": true,
+    "detail": "option_b"
+  },
+  {
+    "name": "solar robustness: 288-case ranking check ran",
+    "ok": true,
+    "detail": "84 reversals"
+  },
+  {
+    "name": "solar: exports saved",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "assumptions: heat benchmark shows 70.229 W, 87.084 W and 90.675 W",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "assumptions: LFP reconciliation lists 3 cells + spec-mass row",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "requirements: all 13 brief items mapped",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "config: DCIR 31 mΩ gives 87.08 W at 1C in live sizing",
+    "ok": true,
+    "detail": "Joule heat at 1C derived\n87.08 W"
+  },
+  {
+    "name": "no browser console errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "offline: no request left the local machine",
+    "ok": true,
+    "detail": ""
+  }
+]

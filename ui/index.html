@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoltTwin | TELIPORT Season 4 — Team OceanX</title>
+<meta name="theme-color" content="#1268B3">
+<link rel="icon" href="public/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="insignia" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <rect x="4" y="9" width="29" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      <rect x="33" y="15.5" width="4" height="9" rx="1.5" fill="currentColor"/>
+      <rect x="8" y="13" width="5.5" height="14" rx="1.5" fill="currentColor"/>
+      <rect x="15.75" y="13" width="5.5" height="14" rx="1.5" fill="currentColor"/>
+      <rect x="23.5" y="13" width="5.5" height="14" rx="1.5" fill="currentColor" opacity=".35"/>
+    </svg>
+    <div>
+      <h1>VoltTwin <span class="sep" aria-hidden="true">|</span> <span class="event">TELIPORT Season 4 — Team OceanX</span></h1>
+      <p>Virtual battery module twin · 48 V-class, ~2 kWh · Case Study 2</p>
+    </div>
+  </div>
+  <div class="mission" role="tablist" aria-label="Mission preset">
+    <button class="seg active" data-preset="e2w_discharge" id="preset-e2w">Two-wheeler drive</button>
+    <button class="seg" data-preset="solar_storage" id="preset-solar">Solar day (charge + storage)</button>
+  </div>
+  <div class="exports">
+    <button id="export-json" class="ghost" title="Download config, results and checks as JSON">Export JSON</button>
+    <button id="export-csv" class="ghost" title="Download the time series as CSV">Export CSV</button>
+  </div>
+  <a class="org-logo" href="https://www.tataelxsi.com/" target="_blank" rel="noopener" title="Tata Elxsi">
+    <!-- Logo slot: swap public/tata-elxsi-logo.svg (light surfaces) / -white.svg (dark headers); PNG versions sit beside them -->
+    <img class="logo-light" src="public/tata-elxsi-logo.svg" alt="Tata Elxsi" width="68" height="48">
+    <img class="logo-dark" src="public/tata-elxsi-logo-white.svg" alt="" aria-hidden="true" width="68" height="48">
+  </a>
+</header>
+<div class="watermark" aria-hidden="true"></div>
+
+<div class="shell">
+  <aside class="side">
+    <section class="card">
+      <h2>Configure pack</h2>
+      <label>Cell
+        <select id="cell"></select>
+      </label>
+      <div class="row2">
+        <label>Series (S)<input id="series" type="number" min="1" max="40" value="13"></label>
+        <label>Parallel (P)<input id="parallel" type="number" min="1" max="40" value="9"></label>
+      </div>
+      <div class="row2">
+        <label>Layout
+          <select id="layout"><option value="staggered">Staggered 60°</option><option value="inline">Inline</option></select>
+        </label>
+        <label>Cell gap (mm)<input id="gap" type="number" min="0" max="20" step="0.5" value="2"></label>
+      </div>
+      <label>Cooling
+        <select id="cooling"></select>
+      </label>
+      <div class="row2">
+        <label>Ambient (°C)<input id="ambient" type="number" min="-40" max="70" step="1" placeholder="preset"></label>
+        <label title="Leave blank to use the library R0+R1. A value here is split 60/40 into R0/R1 and tagged assumed.">Cell DCIR (mΩ)<input id="dcir" type="number" min="1" max="200" step="0.5" placeholder="library"></label>
+      </div>
+      <label class="check"><input id="app" type="checkbox"> Active parallel-circuit protection fitted</label>
+      <button id="run" class="primary">Run mission</button>
+      <p class="hint" id="preset-desc"></p>
+    </section>
+
+    <section class="card">
+      <h2>Pack sizing <span class="muted small">(live)</span></h2>
+      <dl class="kv" id="sizing"></dl>
+    </section>
+  </aside>
+
+  <main class="main">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="sim" id="tab-sim">Simulation</button>
+      <button class="tab" data-tab="layout" id="tab-layout">Layout &amp; sensors</button>
+      <button class="tab" data-tab="compare" id="tab-compare">Compare designs</button>
+      <button class="tab" data-tab="assume" id="tab-assume">Assumptions &amp; reconciliation</button>
+      <button class="tab" data-tab="reqs" id="tab-reqs">Brief &amp; evidence</button>
+    </nav>
+
+    <!-- SIMULATION -->
+    <section class="panel active" id="panel-sim">
+      <div class="statusbar" id="statusbar"><span class="muted">Run a mission to see results.</span></div>
+      <div class="charts">
+        <figure class="chart"><figcaption>Pack voltage (V)</figcaption><canvas id="c-v"></canvas></figure>
+        <figure class="chart"><figcaption>Pack current (A) · + discharge / − charge</figcaption><canvas id="c-i"></canvas></figure>
+        <figure class="chart"><figcaption>State of charge (%)</figcaption><canvas id="c-soc"></canvas></figure>
+        <figure class="chart"><figcaption>Cell temperature, lumped (°C)</figcaption><canvas id="c-t"></canvas></figure>
+      </div>
+      <div class="grid2">
+        <section class="card">
+          <h3>Constraint checks</h3>
+          <div id="checks" class="tablewrap"></div>
+        </section>
+        <section class="card">
+          <h3>BMS events &amp; limit violations</h3>
+          <div id="events" class="tablewrap"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- LAYOUT -->
+    <section class="panel" id="panel-layout">
+      <div class="grid-layout">
+        <section class="card">
+          <h3>Module top view <span class="muted small">click a cell to add or remove a thermistor</span></h3>
+          <div id="layout-svg" class="svgwrap"></div>
+          <div class="legend" id="layout-legend"></div>
+          <div class="btnrow">
+            <button id="sensors-reset" class="ghost">Reset to recommended sensors</button>
+            <button id="layout-export" class="ghost">Export layout JSON</button>
+            <label class="ghost filebtn">Import layout JSON<input id="layout-import" type="file" accept="application/json"></label>
+            <button id="layout-rerun" class="primary">Re-run with this layout</button>
+          </div>
+        </section>
+        <section class="card">
+          <h3>Sensor coverage</h3>
+          <dl class="kv" id="layout-kpi"></dl>
+          <div id="layout-findings"></div>
+          <h4>Thermistors</h4>
+          <div id="sensor-list" class="tablewrap"></div>
+          <p class="hint" id="layout-note"></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- COMPARE -->
+    <section class="panel" id="panel-compare">
+      <div class="grid-compare">
+        <section class="card">
+          <h3>Ranking weights <span class="muted small">only designs with no failed constraint are ranked</span></h3>
+          <div id="weights"></div>
+          <h3>Cost assumptions <span class="badge assumed">placeholder</span></h3>
+          <div id="costs"></div>
+          <div class="btnrow">
+            <button id="add-custom" class="ghost">Add current config as a design</button>
+            <button id="run-compare" class="primary">Run comparison</button>
+          </div>
+          <div id="custom-list" class="hint"></div>
+        </section>
+        <section class="card">
+          <div id="recommendation" class="reco muted">Run the comparison for the selected mission.</div>
+          <div id="compare-bars" class="bars"></div>
+        </section>
+      </div>
+      <section class="card" id="robust-card">
+        <div class="btnrow between"><h3>Robustness of the recommendation</h3>
+          <div class="btnrow" style="margin:0">
+            <label class="inline" id="robust-amb-wrap">Ambient
+              <select id="robust-amb"><option>35</option><option>40</option><option>45</option></select></label>
+            <button id="run-robust" class="primary">Run robustness check</button>
+          </div>
+        </div>
+        <div id="robust" class="tablewrap"><p class="hint">Two-wheeler: is sealed Option C still feasible, and still better than the baseline, when cell resistance, plate cooling and the entropic-heat assumption vary? Solar: does the LFP ranking survive ageing and price variation? Ranges are plausible spreads chosen by the team, not measured distributions.</p></div>
+      </section>
+      <section class="card">
+        <div class="btnrow between"><h3>Baseline vs alternatives</h3><button id="export-compare" class="ghost">Export comparison CSV</button></div>
+        <div id="compare-table" class="tablewrap"></div>
+      </section>
+    </section>
+
+    <!-- REQUIREMENTS -->
+    <section class="panel" id="panel-reqs">
+      <section class="card">
+        <h3>Case Study 2 brief vs what this prototype shows</h3>
+        <div id="req-table" class="tablewrap"></div>
+      </section>
+      <section class="card">
+        <h3>Round 1 promises vs delivered</h3>
+        <div id="r1-table" class="tablewrap"></div>
+      </section>
+      <section class="card">
+        <h3>Not validated yet</h3>
+        <ul class="limits">
+          <li>No bench data: R0, R1, τ1, OCV, dU/dT, c<sub>p</sub> and the cooling h values are assumptions.</li>
+          <li>IPX7 and AIS-156 items are an advisory evidence map. Immersion, propagation, IS 16893 and EMC need accredited physical tests.</li>
+          <li>Mission profiles are synthetic, cell prices are placeholders, and the heatmap is a 2D screen, not CFD.</li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- ASSUMPTIONS -->
+    <section class="panel" id="panel-assume">
+      <div class="grid2">
+        <section class="card">
+          <h3>Why 70.23 W here and 87.09 W in the Phase 1 benchmark</h3>
+          <div id="heat-bench"></div>
+        </section>
+        <section class="card">
+          <h3>LFP cell reconciliation (15S13P)</h3>
+          <div id="lfp-recon" class="tablewrap"></div>
+          <h3>Cooling scenario reconciliation</h3>
+          <div id="cool-recon" class="tablewrap"></div>
+        </section>
+      </div>
+      <section class="card">
+        <h3>Selected cell parameters and provenance</h3>
+        <div id="cell-params" class="tablewrap"></div>
+      </section>
+      <section class="card">
+        <h3>Model limits</h3>
+        <ul class="limits">
+          <li>Thermal model is one lumped node per cell. The layout heatmap is an illustrative 2D screen with assumed conductances, not CFD.</li>
+          <li>OCV curves are generic for each chemistry. R0, R1, τ1, c<sub>p</sub> and dU/dT are assumed until HPPC data is available.</li>
+          <li>Ageing: Wang 2011 is transferred from A123 cells to other LFP cells and has no calendar term. The NMC model is illustrative only. Neither predicts a knee point.</li>
+          <li>Both mission profiles are synthetic. Costs are placeholders. AIS-156 items are an advisory evidence map, not a compliance claim.</li>
+        </ul>
+      </section>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

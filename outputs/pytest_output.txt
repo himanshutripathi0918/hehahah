@@ -1,0 +1,154 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0
+rootdir: /tmp/claude-0/-home-user/7535b968-19df-5eb5-8ee2-1609f21b6aae/scratchpad/verify1/volttwin
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.15.1
+collected 88 items
+
+tests/test_ageing_rules_api.py ...............                           [ 17%]
+tests/test_ecm_thermal.py ........................                       [ 44%]
+tests/test_pack_sizing.py .........                                      [ 54%]
+tests/test_stage2.py ...................                                 [ 76%]
+tests/test_stage3.py ........                                            [ 85%]
+tests/test_validation_scenarios.py .............                         [100%]
+
+==================================== PASSES ====================================
+________________________ test_browser_e2e_both_presets _________________________
+----------------------------- Captured stdout call -----------------------------
+PASS  e2w: run finished with a named stop reason  (SOC_EMPTY)
+PASS  e2w: ends on end-of-energy, not a safety trip  (SOC_EMPTY)
+PASS  e2w: chart c-v drawn
+PASS  e2w: chart c-i drawn
+PASS  e2w: chart c-soc drawn
+PASS  e2w: chart c-t drawn
+PASS  e2w: current goes both ways (discharge pulses and regen)
+PASS  e2w: constraint table rendered
+PASS  e2w: checks status shown
+PASS  layout: clicking a cell adds a thermistor  (4 -> 5)
+PASS  layout: clicking again removes it
+PASS  layout: export downloads JSON  (volttwin_layout.json)
+PASS  e2w compare: 4 designs compared
+PASS  e2w compare: recommends the sealed Option C  (option_c)
+PASS  e2w compare: Option A rejected for open-air cooling
+PASS  e2w compare: Option B rejected for mass
+PASS  e2w compare: charging time shown for every design
+PASS  e2w compare: recommendation names the next bench step
+PASS  e2w robustness: 32-case grid at 45 C ran  (16/32 feasible)
+PASS  e2w robustness: shows design limits at 45 C (some cases fail)
+PASS  export: time-series CSV  (volttwin_e2w_discharge_timeseries.csv)
+PASS  export: results JSON has mission result and comparison
+PASS  export: comparison CSV
+PASS  solar: run finished with a named stop reason  (COMPLETED)
+PASS  solar: full 24 h day completed  (COMPLETED, 86400 s)
+PASS  solar: LFP 15S13P selected by the preset
+PASS  solar: battery charged (SOC rose above 90 %)
+PASS  solar: curtailment events logged
+PASS  solar: chart c-v drawn
+PASS  solar: chart c-i drawn
+PASS  solar: chart c-soc drawn
+PASS  solar: chart c-t drawn
+PASS  solar compare: recommends LFP Option B  (option_b)
+PASS  solar robustness: 288-case ranking check ran  (84 reversals)
+PASS  solar: exports saved
+PASS  assumptions: heat benchmark shows 70.229 W, 87.084 W and 90.675 W
+PASS  assumptions: LFP reconciliation lists 3 cells + spec-mass row
+PASS  requirements: all 13 brief items mapped
+PASS  config: DCIR 31 mΩ gives 87.08 W at 1C in live sizing  (Joule heat at 1C derived
+87.08 W)
+PASS  no browser console errors
+PASS  offline: no request left the local machine
+
+41/41 browser checks passed
+
+- generated xml file: /tmp/claude-0/-home-user/7535b968-19df-5eb5-8ee2-1609f21b6aae/scratchpad/verify1/volttwin/outputs/pytest_report.xml -
+=========================== short test summary info ============================
+PASSED tests/test_ageing_rules_api.py::test_wang_reproduces_blueprint_table
+PASSED tests/test_ageing_rules_api.py::test_wang_inverse_consistency
+PASSED tests/test_ageing_rules_api.py::test_ageing_monotonic_in_temperature
+PASSED tests/test_ageing_rules_api.py::test_scenario_ageing_labels_and_cost
+PASSED tests/test_ageing_rules_api.py::test_lfp_cells_alone_exceed_mass_target
+PASSED tests/test_ageing_rules_api.py::test_every_finding_has_basis_and_ais156_marked_advisory
+PASSED tests/test_ageing_rules_api.py::test_charge_above_standard_warns
+PASSED tests/test_ageing_rules_api.py::test_round1_poster_numbers_reproduce[baseline]
+PASSED tests/test_ageing_rules_api.py::test_round1_poster_numbers_reproduce[option_a]
+PASSED tests/test_ageing_rules_api.py::test_round1_poster_numbers_reproduce[option_b]
+PASSED tests/test_ageing_rules_api.py::test_evaluate_design_end_to_end
+PASSED tests/test_ageing_rules_api.py::test_api_health_and_cells
+PASSED tests/test_ageing_rules_api.py::test_api_pack_size
+PASSED tests/test_ageing_rules_api.py::test_api_simulate_stop_reason
+PASSED tests/test_ageing_rules_api.py::test_api_ageing_check_evaluate_round1
+PASSED tests/test_ecm_thermal.py::test_discharge_sign_convention
+PASSED tests/test_ecm_thermal.py::test_charge_sign_convention
+PASSED tests/test_ecm_thermal.py::test_irreversible_heat_positive_both_directions
+PASSED tests/test_ecm_thermal.py::test_charge_balance_soc_vs_ampere_hours
+PASSED tests/test_ecm_thermal.py::test_zero_current_at_ambient_is_a_fixed_point
+PASSED tests/test_ecm_thermal.py::test_rest_relaxes_polarization_and_temperature
+PASSED tests/test_ecm_thermal.py::test_warm_cell_at_rest_follows_newton_cooling
+PASSED tests/test_ecm_thermal.py::test_energy_balances_close
+PASSED tests/test_ecm_thermal.py::test_constant_heat_matches_closed_form_exactly
+PASSED tests/test_ecm_thermal.py::test_pack_rth_mode_converges_to_round1_steady_formula
+PASSED tests/test_ecm_thermal.py::test_stop_v_min
+PASSED tests/test_ecm_thermal.py::test_stop_v_max_without_cv_and_cv_taper_with_cv
+PASSED tests/test_ecm_thermal.py::test_stop_overcurrent_discharge_at_t0
+PASSED tests/test_ecm_thermal.py::test_stop_overcurrent_charge
+PASSED tests/test_ecm_thermal.py::test_stop_charge_below_zero_c
+PASSED tests/test_ecm_thermal.py::test_stop_charge_above_45c
+PASSED tests/test_ecm_thermal.py::test_stop_discharge_over_temperature
+PASSED tests/test_ecm_thermal.py::test_discharge_below_minus_20_blocked
+PASSED tests/test_ecm_thermal.py::test_what_if_mode_records_but_does_not_stop
+PASSED tests/test_ecm_thermal.py::test_soc_bounds_always_enforced
+PASSED tests/test_ecm_thermal.py::test_bad_inputs[kw0]
+PASSED tests/test_ecm_thermal.py::test_bad_inputs[kw1]
+PASSED tests/test_ecm_thermal.py::test_bad_inputs[kw2]
+PASSED tests/test_ecm_thermal.py::test_lfp_runs_and_delivers_rated_energy
+PASSED tests/test_pack_sizing.py::test_reference_13s9p_50e_matches_hand_calc
+PASSED tests/test_pack_sizing.py::test_staggered_geometry_matches_blueprint
+PASSED tests/test_pack_sizing.py::test_blueprint_variant_with_its_assumptions
+PASSED tests/test_pack_sizing.py::test_round1_lfp_option_b
+PASSED tests/test_pack_sizing.py::test_override_is_tagged_assumed
+PASSED tests/test_pack_sizing.py::test_datasheet_values_are_labelled
+PASSED tests/test_pack_sizing.py::test_invalid_design_rejected[0-9-2.0]
+PASSED tests/test_pack_sizing.py::test_invalid_design_rejected[13-0-2.0]
+PASSED tests/test_pack_sizing.py::test_invalid_design_rejected[13-9--1.0]
+PASSED tests/test_stage2.py::test_rest_segment_curtails_charge_and_continues
+PASSED tests/test_stage2.py::test_rest_segment_sheds_load_at_v_min
+PASSED tests/test_stage2.py::test_hot_regen_is_blocked_not_a_trip
+PASSED tests/test_stage2.py::test_safety_limits_still_stop_rest_segments
+PASSED tests/test_stage2.py::test_e2w_preset_end_to_end
+PASSED tests/test_stage2.py::test_solar_preset_end_to_end
+PASSED tests/test_stage2.py::test_open_air_e2w_rejected_but_fine_for_stationary
+PASSED tests/test_stage2.py::test_dcir_override_flows_into_sizing_and_sim
+PASSED tests/test_stage2.py::test_neighbour_counts
+PASSED tests/test_stage2.py::test_layout_spread_and_sensor_rules
+PASSED tests/test_stage2.py::test_layout_mean_matches_0d_anchor
+PASSED tests/test_stage2.py::test_default_thermistors_unique
+PASSED tests/test_stage2.py::test_compare_e2w_ranks_only_feasible_and_picks_sealed
+PASSED tests/test_stage2.py::test_compare_solar_picks_lfp
+PASSED tests/test_stage2.py::test_weights_change_ranking
+PASSED tests/test_stage2.py::test_heat_benchmark_numbers
+PASSED tests/test_stage2.py::test_reconcile_tables
+PASSED tests/test_stage2.py::test_api_stage2_endpoints
+PASSED tests/test_stage2.py::test_browser_e2e_both_presets
+PASSED tests/test_stage3.py::test_charge_tests_reported_for_both_missions
+PASSED tests/test_stage3.py::test_charge_finding_fails_when_standard_charge_overheats
+PASSED tests/test_stage3.py::test_dudt_scale_zero_removes_entropic_heat
+PASSED tests/test_stage3.py::test_e2w_sensitivity_small_grid_nominal_is_feasible
+PASSED tests/test_stage3.py::test_e2w_sensitivity_detects_hot_ambient_limit
+PASSED tests/test_stage3.py::test_solar_ranking_nominal_winner_and_reversal_driver
+PASSED tests/test_stage3.py::test_requirements_map_complete_and_served
+PASSED tests/test_stage3.py::test_sensitivity_endpoints
+PASSED tests/test_validation_scenarios.py::test_s1_nominal_blueprint_assumptions
+PASSED tests/test_validation_scenarios.py::test_s1_nominal_full_model_finding
+PASSED tests/test_validation_scenarios.py::test_s2_2c_surge_blueprint_numbers
+PASSED tests/test_validation_scenarios.py::test_s2_2c_surge_full_model
+PASSED tests/test_validation_scenarios.py::test_s3_hot_ambient
+PASSED tests/test_validation_scenarios.py::test_s4_cooling_transition_and_ip67_alert
+PASSED tests/test_validation_scenarios.py::test_s5_cold_charge
+PASSED tests/test_validation_scenarios.py::test_s6_invalid_configs_rejected[kw0-BUS_VOLTAGE_WINDOW]
+PASSED tests/test_validation_scenarios.py::test_s6_invalid_configs_rejected[kw1-CELL_GAP]
+PASSED tests/test_validation_scenarios.py::test_s6_invalid_configs_rejected[kw2-AIS156_TEMP_SENSORS]
+PASSED tests/test_validation_scenarios.py::test_s6_invalid_configs_rejected[kw3-DISCHARGE_CURRENT]
+PASSED tests/test_validation_scenarios.py::test_s6_valid_reference_not_rejected
+PASSED tests/test_validation_scenarios.py::test_s6_overcurrent_rejected_by_simulator
+============================= 88 passed in 22.61s ==============================

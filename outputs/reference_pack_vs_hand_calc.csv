@@ -1,0 +1,11 @@
+quantity,hand_calc,volttwin,abs_error
+v_nom,47.19,47.19,0.0
+capacity_ah,44.1,44.1,0.0
+energy_nom_wh,2081.079,2081.079,0.0
+mass_cells_kg,8.1315,8.1315,0.0
+i_dis_cont_a,88.2,88.2,0.0
+r_pack_mohm,36.111111,36.111111,7.105427357601002e-15
+joule_heat_1c_w,70.22925,70.22925,1.4210854715202004e-14
+length_mm,304.25,304.25,0.0
+width_mm,211.25,211.25,0.0
+busbar_area_mm2,29.4,29.4,0.0

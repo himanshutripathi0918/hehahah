@@ -1,0 +1,962 @@
+{
+ "factors": {
+  "ambient_c": [
+   30.0,
+   40.0
+  ],
+  "nmc_life_x": [
+   0.5,
+   1.0,
+   2.0,
+   4.0
+  ],
+  "lfp_life_x": [
+   0.5,
+   0.75,
+   1.0
+  ],
+  "lfp_price_inr": [
+   200.0,
+   250.0,
+   350.0,
+   450.0
+  ],
+  "nmc_price_inr": [
+   250.0,
+   350.0,
+   450.0
+  ]
+ },
+ "weights": {
+  "cost_per_kwh": 0.4,
+  "life_years": 0.3,
+  "served_fraction": 0.2,
+  "thermal_margin": 0.1
+ },
+ "nominal_winner": "option_b",
+ "n_cases": 288,
+ "winner_counts": {
+  "option_b": 204,
+  "baseline": 38,
+  "option_a": 46
+ },
+ "n_reversals": 84,
+ "reversals": [
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 18.643649814588592,
+   "best_nmc_cost_per_kwh": 16.168110038778053
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 22.68310727441612,
+   "best_nmc_cost_per_kwh": 16.168110038778053
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 30.762022194071175,
+   "best_nmc_cost_per_kwh": 16.168110038778053
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 30.762022194071175,
+   "best_nmc_cost_per_kwh": 21.534546562287364
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 30.762022194071175,
+   "best_nmc_cost_per_kwh": 26.900983085796675
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 38.84093711372623,
+   "best_nmc_cost_per_kwh": 16.168110038778053
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 38.84093711372623,
+   "best_nmc_cost_per_kwh": 21.534546562287364
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 38.84093711372623,
+   "best_nmc_cost_per_kwh": 26.900983085796675
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 25.893958075817483,
+   "best_nmc_cost_per_kwh": 16.168110038778053
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 18.643649814588592,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 18.643649814588592,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 18.643649814588592,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 22.68310727441612,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 22.68310727441612,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 22.68310727441612,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 30.762022194071175,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 30.762022194071175,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 30.762022194071175,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 38.84093711372623,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 38.84093711372623,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 38.84093711372623,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 12.429099876392392,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 12.429099876392392,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 12.429099876392392,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 15.122071516277412,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 15.122071516277412,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 15.122071516277412,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 20.508014796047448,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 20.508014796047448,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 20.508014796047448,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 25.893958075817483,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 25.893958075817483,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 25.893958075817483,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 9.321824907294296,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 11.34155363720806,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 15.381011097035588,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 15.381011097035588,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 15.381011097035588,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 19.420468556863113,
+   "best_nmc_cost_per_kwh": 8.084055019389027
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 19.420468556863113,
+   "best_nmc_cost_per_kwh": 10.767273281143682
+  },
+  {
+   "ambient_c": 30.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 19.420468556863113,
+   "best_nmc_cost_per_kwh": 13.450491542898337
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 38.50879276955826,
+   "best_nmc_cost_per_kwh": 32.30479017793948
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 46.85236453629588,
+   "best_nmc_cost_per_kwh": 32.30479017793948
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 46.85236453629588,
+   "best_nmc_cost_per_kwh": 43.027231173170456
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 63.53950806977113,
+   "best_nmc_cost_per_kwh": 32.30479017793948
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 63.53950806977113,
+   "best_nmc_cost_per_kwh": 43.027231173170456
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 63.53950806977113,
+   "best_nmc_cost_per_kwh": 53.74967216840143
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 80.22665160324638,
+   "best_nmc_cost_per_kwh": 32.30479017793948
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 80.22665160324638,
+   "best_nmc_cost_per_kwh": 43.027231173170456
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 80.22665160324638,
+   "best_nmc_cost_per_kwh": 53.74967216840143
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 53.48443440216424,
+   "best_nmc_cost_per_kwh": 32.30479017793948
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 38.50879276955826,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 38.50879276955826,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 38.50879276955826,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 46.85236453629588,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 46.85236453629588,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 46.85236453629588,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 63.53950806977113,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 63.53950806977113,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 63.53950806977113,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 80.22665160324638,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 80.22665160324638,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 80.22665160324638,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 25.672528513038834,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 25.672528513038834,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 25.672528513038834,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 31.234909690863915,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 31.234909690863915,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 31.234909690863915,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 42.35967204651408,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 42.35967204651408,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 42.35967204651408,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 53.48443440216424,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 53.48443440216424,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 53.48443440216424,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 200.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 19.25439638477913,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 23.42618226814794,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 250.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 23.42618226814794,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 31.769754034885565,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 31.769754034885565,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 350.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 31.769754034885565,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 250.0,
+   "winner": "baseline",
+   "lfp_cost_per_kwh": 40.11332580162319,
+   "best_nmc_cost_per_kwh": 16.15239508896974
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 350.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 40.11332580162319,
+   "best_nmc_cost_per_kwh": 21.513615586585228
+  },
+  {
+   "ambient_c": 40.0,
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "lfp_price_inr": 450.0,
+   "nmc_price_inr": 450.0,
+   "winner": "option_a",
+   "lfp_cost_per_kwh": 40.11332580162319,
+   "best_nmc_cost_per_kwh": 26.874836084200716
+  }
+ ],
+ "reversal_matrix": [
+  {
+   "nmc_life_x": 0.5,
+   "lfp_life_x": 0.5,
+   "cases": 24,
+   "lfp_wins": 24
+  },
+  {
+   "nmc_life_x": 0.5,
+   "lfp_life_x": 0.75,
+   "cases": 24,
+   "lfp_wins": 24
+  },
+  {
+   "nmc_life_x": 0.5,
+   "lfp_life_x": 1.0,
+   "cases": 24,
+   "lfp_wins": 24
+  },
+  {
+   "nmc_life_x": 1.0,
+   "lfp_life_x": 0.5,
+   "cases": 24,
+   "lfp_wins": 24
+  },
+  {
+   "nmc_life_x": 1.0,
+   "lfp_life_x": 0.75,
+   "cases": 24,
+   "lfp_wins": 24
+  },
+  {
+   "nmc_life_x": 1.0,
+   "lfp_life_x": 1.0,
+   "cases": 24,
+   "lfp_wins": 24
+  },
+  {
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.5,
+   "cases": 24,
+   "lfp_wins": 7
+  },
+  {
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 0.75,
+   "cases": 24,
+   "lfp_wins": 22
+  },
+  {
+   "nmc_life_x": 2.0,
+   "lfp_life_x": 1.0,
+   "cases": 24,
+   "lfp_wins": 24
+  },
+  {
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.5,
+   "cases": 24,
+   "lfp_wins": 0
+  },
+  {
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 0.75,
+   "cases": 24,
+   "lfp_wins": 0
+  },
+  {
+   "nmc_life_x": 4.0,
+   "lfp_life_x": 1.0,
+   "cases": 24,
+   "lfp_wins": 7
+  }
+ ],
+ "summary": "option_b wins 204 of 288 cases. Reversals (84) need: every reversal needs NMC life at least x2 the illustrative model (values seen: [2.0, 4.0]); none occurs with the NMC model as is. See reversal_matrix for the price split.",
+ "note": "Prices are placeholders; life multipliers bracket the illustrative NMC model and the optimistic transferred Wang LFP model."
+}

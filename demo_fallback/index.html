@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoltTwin demo fallback</title>
+<style>
+:root{--bg:#f7f8fa;--fg:#1d2330;--mut:#5b6475;--card:#fff;--line:#d9dee7;--acc:#1f6feb}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--fg:#e6e9ef;--mut:#9aa3b2;--card:#1b2029;--line:#2c3340;--acc:#58a6ff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px}
+h1{margin:0 0 4px}p.mut{color:var(--mut);margin-top:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
+img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
+a{color:var(--acc)}ul{padding-left:20px}
+</style></head><body><main>
+<h1>VoltTwin: saved demo (offline fallback)</h1>
+<p class="mut">Screenshots and exports from the verified browser run of the final ZIP (see <code>outputs/pytest_output.txt</code>). Use this page if the laptop or Python setup fails. Profiles are synthetic, prices are placeholders, thermal and ECM parameters are assumed, AIS-156 and IPX7 are advisory only.</p>
+
+<section><h2>1. Two-wheeler drive: simulation (baseline 13S9P 50E)</h2>
+<p>Stop reason SOC_EMPTY after 1.9 h; peak 46.8 °C, so regen is blocked 31 times above the 45 °C charge limit.</p>
+<img src="../outputs/screenshots/01_e2w_simulation.png" alt="Two-wheeler simulation"></section>
+
+<section><h2>2. Two-wheeler: layout and thermistors</h2>
+<img src="../outputs/screenshots/02_e2w_layout.png" alt="Layout and sensors"></section>
+
+<section><h2>3. Two-wheeler: compare designs</h2>
+<p>Option A (open forced air) rejected: conflicts with IPX7. Option B (LFP) rejected: 22 kg pack. Recommended: Option C, sealed conduction plate, 40.1 °C peak.</p>
+<img src="../outputs/screenshots/03_e2w_compare.png" alt="Two-wheeler comparison"></section>
+
+<section><h2>4. Two-wheeler robustness at 45 °C ambient</h2>
+<p>Option C feasible in 80 of 96 cases; all failures are 0.5C charging at 45 °C ambient without entropic cooling, where the baseline also fails.</p>
+<img src="../outputs/screenshots/07_e2w_robustness_45C.png" alt="Robustness at 45 C"></section>
+
+<section><h2>5. Solar day: simulation (15S13P LFP 33A)</h2>
+<img src="../outputs/screenshots/04_solar_simulation.png" alt="Solar simulation"></section>
+
+<section><h2>6. Solar: compare designs</h2>
+<p>Recommended: Option B (LFP), 8.5 years and about ₹11/kWh delivered vs 1.9 years and ₹43–45/kWh for NMC options.</p>
+<img src="../outputs/screenshots/05_solar_compare.png" alt="Solar comparison"></section>
+
+<section><h2>7. Solar robustness</h2>
+<p>LFP wins 204 of 288 price/ageing cases; it loses only if NMC life is at least 2× the illustrative model.</p>
+<img src="../outputs/screenshots/08_solar_robustness.png" alt="Solar robustness"></section>
+
+<section><h2>8. Assumptions and reconciliation; brief and evidence</h2>
+<img src="../outputs/screenshots/06_assumptions.png" alt="Assumptions">
+<p></p><img src="../outputs/screenshots/09_brief_evidence.png" alt="Brief and evidence"></section>
+
+<section><h2>Saved exports</h2>
+<ul>
+<li>Two-wheeler: <a href="../outputs/exports/e2w_results.json">results JSON</a>, <a href="../outputs/exports/e2w_timeseries.csv">time series CSV</a>, <a href="../outputs/exports/e2w_comparison.csv">comparison CSV</a>, <a href="../outputs/exports/e2w_layout.json">layout JSON</a></li>
+<li>Solar: <a href="../outputs/exports/solar_results.json">results JSON</a>, <a href="../outputs/exports/solar_timeseries.csv">time series CSV</a>, <a href="../outputs/exports/solar_comparison.csv">comparison CSV</a></li>
+<li>Robustness: <a href="../outputs/sensitivity_e2w_option_c.csv">two-wheeler CSV</a>, <a href="../outputs/sensitivity_solar_ranking.csv">solar CSV</a>, <a href="../docs/sensitivity.md">sensitivity.md</a></li>
+<li><a href="../docs/judge_demo_script.md">Judge demo script</a> · <a href="../docs/requirements_evidence.md">Requirement-to-evidence map</a> · <a href="../docs/stage3_handoff.md">Handoff, claims and bench plan</a></li>
+</ul></section>
+</main></body></html>

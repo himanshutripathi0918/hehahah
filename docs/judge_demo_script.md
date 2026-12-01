@@ -1,0 +1,25 @@
+# Judge demo script (about 6 minutes)
+
+Start: `./run_mac_linux.sh` (macOS/Linux) or `run_windows.bat` (Windows) or `python launch.py`. The browser opens
+`http://127.0.0.1:8000/ui/`. No internet is needed once the dependencies are installed. If the laptop fails, open
+`demo_fallback/index.html` (saved screenshots and exports from the verified run).
+
+| Time | Click | Say |
+|---|---|---|
+| 0:00 | Header: **Two-wheeler drive** is selected. Point at the Configure panel | "One 48 V, ~2 kWh module: 13S9P Samsung 50E. Every parameter carries a badge: datasheet, vendor, assumed or derived." |
+| 0:30 | **Run mission** | "Repeated 120 s city trips at 35 °C until the pack is empty. Voltage, current, SOC and temperature against time, all from the Python engine." Point at the stop reason `SOC_EMPTY` and the status bar (charge times, compute time). |
+| 1:00 | Scroll to BMS events and Constraint checks | "Baseline passes but peaks at 46.8 °C, so the BMS blocks regen 31 times above the 45 °C charge limit. Each check shows its basis. AIS-156 items are advisory evidence, not compliance." |
+| 1:30 | **Layout & sensors** tab. Click a cell to add or remove a thermistor | "Illustrative heat-spread screen, centre runs hotter than edge. Coverage rules: at least 4 sensors, hottest cell within 2 K of a sensor. Not CFD." |
+| 2:00 | **Compare designs** > **Run comparison** | "Baseline vs three alternatives on cooling, size, mass, delivered energy, temperature, 0.5C and 1C charge time, life and cost. Option A, our Round 1 pick, is rejected: open forced air conflicts with an IPX7 sealed pack. Option B (LFP) is rejected: 22 kg pack. Option C, a sealed conduction plate, wins: 40.1 °C peak, no blocked regen." Point at the next bench step in the banner. |
+| 3:00 | Robustness card: ambient **45 °C** > **Run robustness check** | "We reran Option C over DCIR 20–37.5 mΩ, plate h 10–30 W/m²K and with or without entropic heat. At 35–40 °C it is feasible in every case. At 45 °C with no entropic cooling, even 0.5C charging hits the 45 °C charge limit, and the baseline fails the same way. That is a design limit: charging needs a cool-down or a charge-time thermal strategy in 45 °C weather." |
+| 4:00 | Header: **Solar day** > **Run mission** | "Same platform, different mission: 24 h from 20 % SOC with CC-CV charging, curtailment and an evening load." |
+| 4:30 | **Compare designs** > **Run comparison**, then **Run robustness check** | "Here LFP Option B wins: 8.5 years vs 1.9 for NMC, about ₹11 per kWh delivered vs ₹43. Across 288 price and ageing cases LFP wins 204. It only loses if NMC lasts at least twice as long as our illustrative NMC model. That is the assumption the bench must check." |
+| 5:15 | **Brief & evidence** tab | "Each item of the brief maps to where it is in the app and to a file or test. Gaps are marked: no bench data yet, placeholder prices, synthetic profiles." |
+| 5:40 | **Export JSON** / **Export CSV** | "Every run exports config, results and checks for traceability." |
+| 6:00 | Close | "Recommendation: sealed NMC for the scooter, LFP for solar, no single chemistry winner. Next: HPPC on both cells and a sealed-plate thermal test on a 1S9P block." |
+
+## Likely judge questions
+
+- **Why 70.23 W here and 87.09 W in Phase 1?** Same formula, different resistance: 25 mΩ (R0+R1) vs 31 mΩ DCIR, ratio 1.24. 45 A is 1.02C, not 1C. See `docs/stage2.md`.
+- **Is this AIS-156 compliant?** No claim. It is an advisory evidence map; physical tests (IPX7, propagation, crush) are marked not verifiable.
+- **Where do the numbers come from?** Assumptions tab and `docs/assumptions.md`. ECM and thermal parameters are assumed until HPPC and thermal bench tests.

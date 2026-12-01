@@ -1,0 +1,563 @@
+/* VoltTwin browser prototype. Every number shown comes from the FastAPI engineering core. */
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const C = window.VTCharts;
+
+  const STOP_INFO = {
+    COMPLETED: ["ok", "Profile finished inside every limit"],
+    CV_TAPER_COMPLETE: ["ok", "CC-CV charge finished (current tapered below C/20)"],
+    V_MIN_CUTOFF: ["energy", "Cell voltage reached the datasheet minimum (end of usable energy)"],
+    V_MAX_CUTOFF: ["energy", "Cell voltage reached the datasheet maximum during charge"],
+    SOC_EMPTY: ["energy", "Model capacity exhausted (SOC 0 %)"],
+    SOC_FULL: ["energy", "Model capacity full (SOC 100 %)"],
+    OVERCURRENT_DISCHARGE: ["safety", "Discharge current above the datasheet continuous limit"],
+    OVERCURRENT_CHARGE: ["safety", "Charge current above the datasheet maximum"],
+    T_MAX_DISCHARGE: ["safety", "Cell above the discharge temperature limit"],
+    T_MIN_DISCHARGE: ["safety", "Cell below the discharge temperature limit"],
+    T_MAX_CHARGE: ["safety", "Cell above the charge temperature limit"],
+    T_MIN_CHARGE: ["safety", "Cell below the charge temperature limit"],
+  };
+  const PRESET_DEFAULTS = {
+    e2w_discharge: { cell: "INR21700-50E", series: 13, parallel: 9, cooling: "passive" },
+    solar_storage: { cell: "IFR26650-33A", series: 15, parallel: 13, cooling: "passive" },
+  };
+  const FAIL_SHORT = { CHARGE_STANDARD_0P5C: "0.5C charge stopped (T > 45 °C)", SIM_SAFETY_STOP: "safety stop in mission",
+    SIM_PEAK_TEMPERATURE: "peak temperature" };
+  const BASIS_CLS = { datasheet: "datasheet", physics: "derived", ais156_advisory: "vendor", project_rule: "assumed" };
+  const WEIGHT_LABELS = { wh_per_kg: "Delivered Wh/kg", thermal_margin: "Thermal margin", life_years: "Life (years)",
+    cost_per_kwh: "Cost per kWh", served_fraction: "Load served" };
+
+  const S = {
+    preset: "e2w_discharge", cells: {}, presets: {}, cooling: {}, designs: null,
+    lastRun: null, lastCompare: null, sensors: null, custom: [], weights: {}, cost: null,
+  };
+
+  // ------------------------------------------------------------------ helpers
+  async function api(path, body) {
+    const res = await fetch(path, body === undefined ? {} : {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) : res.statusText);
+    return data;
+  }
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+  const f = (v, d = 1) => (v === null || v === undefined || !isFinite(v)) ? "–" : Number(v).toFixed(d);
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const chip = (cls, text) => `<span class="chip ${cls}">${esc(text)}</span>`;
+  const badge = kind => `<span class="badge ${kind}">${esc(kind)}</span>`;
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+  function config() {
+    const dcir = $("dcir").value.trim(), amb = $("ambient").value.trim();
+    return {
+      cell: $("cell").value, series: +$("series").value, parallel: +$("parallel").value,
+      layout: $("layout").value, gap_mm: +$("gap").value, cooling: $("cooling").value,
+      ambient_c: amb === "" ? null : +amb,
+      cell_overrides: dcir === "" ? null : { dcir_mohm: +dcir },
+      active_parallel_protection: $("app").checked,
+    };
+  }
+
+  // ------------------------------------------------------------------ init
+  async function init() {
+    const [cells, presets, cooling, designs] = await Promise.all([api("/cells"), api("/presets"), api("/cooling-presets"), api("/designs")]);
+    cells.forEach(c => { S.cells[c.key] = c; });
+    S.presets = presets; S.cooling = cooling; S.designs = designs;
+    S.cost = JSON.parse(JSON.stringify(designs.cost_defaults));
+    $("cell").innerHTML = cells.map(c => `<option value="${esc(c.key)}">${esc(c.name)} (${c.chemistry})</option>`).join("");
+    $("cooling").innerHTML = Object.entries(cooling).map(([k, v]) => `<option value="${esc(k)}">${esc(k)}: ${esc(v.label)}</option>`).join("");
+    bindUI();
+    applyPreset("e2w_discharge");
+    loadReconciliation();
+    await runMission();
+  }
+
+  function applyPreset(p) {
+    S.preset = p;
+    document.querySelectorAll(".seg").forEach(b => b.classList.toggle("active", b.dataset.preset === p));
+    const d = PRESET_DEFAULTS[p];
+    $("cell").value = d.cell; $("series").value = d.series; $("parallel").value = d.parallel; $("cooling").value = d.cooling;
+    $("ambient").value = ""; $("ambient").placeholder = `${S.presets[p].ambient_c} (preset)`;
+    $("preset-desc").textContent = S.presets[p].description;
+    S.sensors = null; S.weights = { ...S.designs.weights[S.presets[p].mission] };
+    renderWeights(); renderCosts(); refreshSizing(); renderCellParams();
+    $("recommendation").className = "reco muted"; $("recommendation").textContent = "Run the comparison for the selected mission.";
+    $("compare-table").innerHTML = ""; $("compare-bars").innerHTML = "";
+    $("robust-amb-wrap").style.display = S.presets[p].mission === "e2w" ? "" : "none";
+    $("robust").dataset.done = "";
+  }
+
+  function bindUI() {
+    document.querySelectorAll(".seg").forEach(b => b.addEventListener("click", async () => { applyPreset(b.dataset.preset); await runMission(); }));
+    document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
+      document.querySelectorAll(".panel").forEach(x => x.classList.toggle("active", x.id === "panel-" + b.dataset.tab));
+      if (b.dataset.tab === "sim" && S.lastRun) renderCharts(S.lastRun);
+      if (b.dataset.tab === "compare" && S.lastCompare) renderCompareBars(S.lastCompare);
+      if (b.dataset.tab === "reqs") loadRequirements();
+    }));
+    const sizingDeb = debounce(refreshSizing, 200);
+    ["cell", "series", "parallel", "layout", "gap", "dcir"].forEach(id => $(id).addEventListener("input", () => {
+      if (["series", "parallel", "layout"].includes(id)) S.sensors = null;
+      if (id === "cell") renderCellParams();
+      sizingDeb();
+    }));
+    $("run").addEventListener("click", runMission);
+    $("layout-rerun").addEventListener("click", runMission);
+    $("sensors-reset").addEventListener("click", () => { S.sensors = null; runMission(); });
+    $("run-compare").addEventListener("click", runCompare);
+    $("run-robust").addEventListener("click", runRobust);
+    $("add-custom").addEventListener("click", () => {
+      const c = config();
+      S.custom.push({ key: `custom_${S.custom.length + 1}`, label: `Custom: ${c.series}S${c.parallel}P ${c.cell}, ${c.cooling}`,
+        cell: c.cell, series: c.series, parallel: c.parallel, cooling: c.cooling });
+      renderCustom(); toast("Added to the comparison. Press Run comparison.");
+    });
+    $("export-json").addEventListener("click", exportJSON);
+    $("export-csv").addEventListener("click", exportCSV);
+    $("export-compare").addEventListener("click", exportCompareCSV);
+    $("layout-export").addEventListener("click", exportLayout);
+    $("layout-import").addEventListener("change", importLayout);
+    window.addEventListener("resize", debounce(() => { if (S.lastRun) renderCharts(S.lastRun); if (S.lastCompare) renderCompareBars(S.lastCompare); }, 150));
+  }
+
+  // ------------------------------------------------------------------ sizing
+  async function refreshSizing() {
+    const c = config();
+    try {
+      const s = await api("/pack/size", { cell: c.cell, series: c.series, parallel: c.parallel, cell_gap_mm: c.gap_mm,
+        layout: c.layout, cell_overrides: c.cell_overrides });
+      const rows = [
+        ["Nominal / max / min", `${f(s.v_nom.value)} / ${f(s.v_max.value)} / ${f(s.v_min.value)} V`, "derived"],
+        ["Capacity", `${f(s.capacity_ah.value)} Ah`, "derived"],
+        ["Energy nameplate / usable", `${f(s.energy_nom_wh.value, 0)} / ${f(s.energy_usable_wh.value, 0)} Wh`, "derived"],
+        ["Continuous current", `${f(s.i_dis_cont_a.value)} A (${f(s.c_rate_dis_cont.value)}C)`, "derived"],
+        ["Max charge", `${f(s.i_charge_max_a.value)} A`, "derived"],
+        ["Cell R (eff.) / pack R", `${f(s.r_cell_eff_mohm.value)} / ${f(s.r_pack_mohm.value)} mΩ`, "assumed"],
+        ["Joule heat at 1C", `${f(s.joule_heat_1c_w.value, 2)} W`, "derived"],
+        ["Cells / pack mass", `${f(s.mass_cells_kg.value, 2)} / ${f(s.mass_pack_kg.value, 2)} kg`, "assumed"],
+        ["L × W × H", `${f(s.length_mm.value, 0)} × ${f(s.width_mm.value, 0)} × ${f(s.height_mm.value, 0)} mm`, "derived"],
+        ["Core volume", `${f(s.core_volume_l.value, 2)} L`, "derived"],
+        ["Busbar (Cu, 3 A/mm²)", `${f(s.busbar_area_mm2.value)} mm²`, "assumed"],
+      ];
+      $("sizing").innerHTML = rows.map(r => `<dt>${esc(r[0])} ${badge(r[2])}</dt><dd>${esc(r[1])}</dd>`).join("");
+    } catch (e) { $("sizing").innerHTML = `<dt class="muted">${esc(e.message)}</dt><dd></dd>`; }
+  }
+
+  // ------------------------------------------------------------------ mission
+  async function runMission() {
+    const btn = $("run"); btn.disabled = true; btn.textContent = "Running…";
+    try {
+      const c = config();
+      const body = { ...c, preset: S.preset, thermistors: S.sensors, cost: costPayload() };
+      const r = await api("/mission/run", body);
+      S.lastRun = r; S.sensors = r.layout.thermistors.map(t => ({ i: t.i, j: t.j, role: t.role }));
+      renderStatus(r); renderCharts(r); renderChecks(r); renderEvents(r); renderLayout(r.layout);
+      refreshSizing();
+    } catch (e) { toast("Run failed: " + e.message); }
+    finally { btn.disabled = false; btn.textContent = "Run mission"; }
+  }
+
+  function stopChip(reason) {
+    const [cls, txt] = STOP_INFO[reason] || ["warn", reason];
+    return { html: chip(cls === "ok" ? "ok" : cls, reason), text: txt, cls };
+  }
+
+  function renderStatus(r) {
+    const sm = r.sim.summary, k = r.kpi, st = stopChip(r.sim.stop_reason);
+    const dur = r.sim.stop_time_s;
+    const durTxt = dur > 3 * 3600 ? `${f(dur / 3600, 1)} h` : `${f(dur / 60, 1)} min`;
+    const ck = r.checks;
+    const ckCls = ck.status === "REJECTED" ? "fail" : ck.status === "PASS" ? "pass" : "warn";
+    let kpis = "";
+    if (r.preset.mission === "e2w") {
+      kpis = `<div class="stat"><b>${f(k.delivered_wh, 0)} Wh</b><span>delivered</span></div>
+              <div class="stat"><b>~${f(k.indicative_range_km, 0)} km</b><span>range at 30 Wh/km (assumed)</span></div>
+              <div class="stat"><b>${k.regen_or_charge_blocked}</b><span>regen blocked (hot)</span></div>`;
+    } else {
+      kpis = `<div class="stat"><b>${f(k.load_served_ah, 1)} / ${f(k.load_demand_ah, 1)} Ah</b><span>load served / demand</span></div>
+              <div class="stat"><b>${k.curtailed_intervals}</b><span>solar curtailed (15-min slots)</span></div>
+              <div class="stat"><b>${k.load_shed_events}</b><span>load-shed events</span></div>`;
+    }
+    $("statusbar").innerHTML = `
+      <div class="stat"><b id="stop-reason" data-reason="${esc(r.sim.stop_reason)}">${st.html}</b><span>${esc(st.text)}</span></div>
+      <div class="stat"><b>${durTxt}</b><span>run length</span></div>
+      ${kpis}
+      <div class="stat"><b>${f(sm.t_cell_peak_c)} °C</b><span>peak cell, lumped</span></div>
+      <div class="stat"><b>${f(r.layout.t_hottest_c)} °C</b><span>hottest cell, 2D screen</span></div>
+      <div class="stat"><b>${f(sm.soc_end * 100, 0)} %</b><span>SOC at end</span></div>
+      <div class="stat"><b>${k.charge_time_std_min ? f(k.charge_time_std_min, 0) + " min" : chip("fail", r.charge.standard_0p5c.stop_reason)}</b><span>0.5C charge 10→100 %</span></div>
+      <div class="stat"><b>${k.charge_time_fast_min ? f(k.charge_time_fast_min, 0) + " min" : chip("warn", r.charge.fast_1c.stop_reason)}</b><span>1C fast charge</span></div>
+      <div class="stat"><b id="compute-ms">${f(r.compute_ms, 0)} ms</b><span>engine compute time</span></div>
+      <div class="stat"><b id="check-status" data-status="${esc(ck.status)}">${chip(ckCls, ck.status)}</b><span>${ck.n_fail} failed · ${ck.n_warn} warnings</span></div>`;
+  }
+
+  function renderCharts(r) {
+    const s = r.sim.series, cell = S.cells[r.design.cell];
+    const hours = r.sim.stop_time_s > 3 * 3600;
+    const x = s.t_s.map(t => hours ? t / 3600 : t / 60);
+    const xl = hours ? "time (h)" : "time (min)";
+    const mk = groupEvents(r.sim.events).map(g => ({ x: hours ? g.t0 / 3600 : g.t0 / 60, color: C.cssVar("--warn") }));
+    const p = cell.params, Sn = r.design.series;
+    C.lineChart($("c-v"), { x, xLabel: xl, markers: mk, series: [{ y: s.v_pack_v, color: C.cssVar("--s1"), label: "V pack" }],
+      limits: [{ y: Sn * p.v_max.value, label: `max ${f(Sn * p.v_max.value)} V` }, { y: Sn * p.v_min.value, label: `min ${f(Sn * p.v_min.value)} V` }] });
+    C.lineChart($("c-i"), { x, xLabel: xl, markers: mk, series: [{ y: s.i_pack_a, color: C.cssVar("--s2"), label: "I pack" }],
+      limits: [{ y: 0, label: "", color: C.cssVar("--muted") }] });
+    C.lineChart($("c-soc"), { x, xLabel: xl, markers: mk, yMin: 0, yMax: 100, series: [{ y: s.soc.map(v => v * 100), color: C.cssVar("--s3"), label: "SOC" }] });
+    C.lineChart($("c-t"), { x, xLabel: xl, markers: mk, series: [{ y: s.t_cell_c, color: C.cssVar("--s4"), label: "T cell" }],
+      limits: [{ y: p.t_dis_max_c.value, label: `discharge limit ${p.t_dis_max_c.value} °C` },
+               { y: p.t_charge_max_c.value, label: `charge limit ${p.t_charge_max_c.value} °C`, color: C.cssVar("--warn") }] });
+  }
+
+  function findingsTable(findings) {
+    const order = { fail: 0, warn: 1, not_verifiable: 2, pass: 3 };
+    const rows = findings.slice().sort((a, b) => order[a.severity] - order[b.severity]);
+    return `<table><thead><tr><th>Result</th><th>Check</th><th>Basis</th><th>Detail</th></tr></thead><tbody>${
+      rows.map(x => `<tr data-check="${esc(x.id)}" data-severity="${esc(x.severity)}"><td>${chip(x.severity, x.severity.replace("_", " "))}</td><td>${esc(x.id)}</td><td><span class="badge ${BASIS_CLS[x.basis] || "assumed"}">${esc(x.basis.replace("_", " "))}</span></td><td>${esc(x.message)}</td></tr>`).join("")
+    }</tbody></table><p class="hint">${esc(S.lastRun ? S.lastRun.checks.disclaimer : "")}</p>`;
+  }
+  function renderChecks(r) { $("checks").innerHTML = findingsTable(r.checks.findings); }
+
+  function renderEvents(r) {
+    const ev = r.sim.events, vio = r.sim.violations;
+    const fmtT = t => r.sim.stop_time_s > 3 * 3600 ? `${f(t / 3600, 2)} h` : `${f(t / 60, 1)} min`;
+    let html = "";
+    html += `<p><b>Stop reason:</b> ${stopChip(r.sim.stop_reason).html} at ${fmtT(r.sim.stop_time_s)}</p>`;
+    if (vio.length) html += `<table><thead><tr><th>Limit hit</th><th>Time</th><th>Detail</th></tr></thead><tbody>${vio.map(v => `<tr><td>${chip(STOP_INFO[v.reason] && STOP_INFO[v.reason][0] === "safety" ? "fail" : "warn", v.reason)}</td><td class="num">${fmtT(v.t_s)}</td><td>${esc(v.detail)}</td></tr>`).join("")}</tbody></table>`;
+    if (ev.length) {
+      const groups = groupEvents(ev);
+      html += `<p class="hint">${ev.length} BMS events in ${groups.length} episode(s). The run continued after each one: the BMS disconnects only that segment (regen blocked, solar curtailed or load shed).</p>`;
+      html += `<table><thead><tr><th>Event</th><th class="num">Count</th><th>From – to</th><th>First detail</th></tr></thead><tbody>${groups.map(g => `<tr><td>${chip("warn", g.event)}</td><td class="num">${g.n}</td><td class="num">${fmtT(g.t0)}${g.n > 1 ? " – " + fmtT(g.t1) : ""}</td><td>${esc(g.detail)}</td></tr>`).join("")}</tbody></table>`;
+    } else if (!vio.length) html += `<p class="hint">No BMS events during this run.</p>`;
+    $("events").innerHTML = html;
+  }
+
+  function groupEvents(ev) {
+    // merge consecutive events of the same type that are less than 30 min apart
+    const out = [];
+    ev.forEach(e => {
+      const g = out[out.length - 1];
+      if (g && g.event === e.event && e.t_s - g.t1 < 1800) { g.n++; g.t1 = e.t_s; }
+      else out.push({ event: e.event, n: 1, t0: e.t_s, t1: e.t_s, detail: e.detail });
+    });
+    return out;
+  }
+
+  // ------------------------------------------------------------------ layout
+  function tempColor(t, lo, hi) {
+    const stops = [[43, 108, 176], [56, 161, 105], [236, 201, 75], [221, 107, 32], [197, 48, 48]];
+    const u = hi - lo < 1e-6 ? 0.5 : Math.min(1, Math.max(0, (t - lo) / (hi - lo)));
+    const k = Math.min(stops.length - 2, Math.floor(u * (stops.length - 1)));
+    const a = stops[k], b = stops[k + 1], v = u * (stops.length - 1) - k;
+    return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * v)).join(",")})`;
+  }
+
+  function renderLayout(lay) {
+    const d = lay.cell_diameter_mm, L = lay.bbox_mm.length, W = lay.bbox_mm.width;
+    const lo = lay.t_coolest_c, hi = lay.t_hottest_c;
+    const sens = new Map(lay.thermistors.map((t, k) => [`${t.i},${t.j}`, k + 1]));
+    const P = Math.max(...lay.cells.map(c => c.j)) + 1;
+    const margin = 14;
+    let svg = `<svg viewBox="${-margin} ${-margin - 10} ${L + 2 * margin} ${W + 2 * margin + 22}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Module top view">`;
+    svg += `<rect x="0" y="0" width="${L}" height="${W}" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 3"/>`;
+    lay.busbar_groups.forEach(g => {
+      svg += `<rect x="${g.x_mm - d * 0.12}" y="${-6}" width="${d * 0.24}" height="${W + 12}" fill="#b87333" opacity=".35"><title>Series group ${g.series_group + 1} busbar</title></rect>`;
+    });
+    lay.cells.forEach(c => {
+      const key = `${c.i},${c.j}`, n = sens.get(key);
+      svg += `<circle class="cell" data-i="${c.i}" data-j="${c.j}" cx="${c.x}" cy="${c.y}" r="${d / 2 - 0.4}" fill="${tempColor(c.t_c, lo, hi)}"><title>Group ${c.i + 1}, cell ${c.j + 1}: ${f(c.t_c, 1)} °C${n ? " · thermistor S" + n : ""}</title></circle>`;
+      if (n) svg += `<g pointer-events="none"><circle cx="${c.x}" cy="${c.y}" r="${d * 0.28}" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="${c.x}" y="${c.y + d * 0.12}" text-anchor="middle" font-size="${d * 0.32}" font-weight="700" fill="#111">${n}</text></g>`;
+    });
+    const xs = lay.busbar_groups;
+    svg += `<text x="${xs[0].x_mm}" y="${W + 18}" font-size="10" text-anchor="middle" fill="currentColor">− terminal</text>`;
+    svg += `<text x="${xs[xs.length - 1].x_mm}" y="${W + 18}" font-size="10" text-anchor="middle" fill="currentColor">+ terminal</text>`;
+    svg += `<text x="${L / 2}" y="-8" font-size="10" text-anchor="middle" fill="currentColor">${f(L, 0)} mm × ${f(W, 0)} mm · ${xs.length} series groups × ${P} parallel</text>`;
+    svg += `</svg>`;
+    $("layout-svg").innerHTML = svg;
+    $("layout-legend").innerHTML = `<span>${f(lo)} °C</span><span class="ramp"></span><span>${f(hi)} °C</span><span>· numbered circles are thermistors · copper bars are series busbars</span>`;
+    $("layout-svg").querySelectorAll("circle.cell").forEach(el => el.addEventListener("click", () => toggleSensor(+el.dataset.i, +el.dataset.j)));
+    $("layout-kpi").innerHTML = [
+      ["Hottest cell (2D screen)", `${f(lay.t_hottest_c)} °C`], ["Coolest cell", `${f(lay.t_coolest_c)} °C`],
+      ["Module spread", `${f(lay.spread_k, 2)} K`], ["Hottest cell − hottest sensor", `${f(lay.sensor_gap_k, 2)} K`],
+      ["Sensor ΔT (max − min)", `${f(lay.sensor_dT_k, 2)} K`], ["Thermistors", `${lay.thermistors.length}`],
+    ].map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("");
+    $("layout-findings").innerHTML = lay.findings.map(x => `<div class="finding" data-check="${esc(x.id)}" data-severity="${esc(x.severity)}">${chip(x.severity, x.severity)}<span>${esc(x.message)}</span></div>`).join("");
+    $("sensor-list").innerHTML = `<table><thead><tr><th>#</th><th>Group, cell</th><th class="num">Reading</th><th>Role</th></tr></thead><tbody>${
+      lay.thermistors.map((t, k) => `<tr><td>S${k + 1}</td><td>${t.i + 1}, ${t.j + 1}</td><td class="num">${f(t.t_c)} °C</td><td>${esc(t.role)}</td></tr>`).join("")}</tbody></table>`;
+    $("layout-note").textContent = lay.note;
+  }
+
+  async function toggleSensor(i, j) {
+    if (!S.lastRun) return;
+    const list = (S.sensors || []).slice();
+    const k = list.findIndex(t => t.i === i && t.j === j);
+    if (k >= 0) list.splice(k, 1); else list.push({ i, j, role: "user placed" });
+    S.sensors = list;
+    await reevaluateLayout();
+  }
+
+  async function reevaluateLayout() {
+    const r = S.lastRun, c = config(), sm = r.sim.summary;
+    const N = r.design.series * r.design.parallel;
+    const q = (sm.heat_ohmic_j + sm.heat_polarization_j + sm.heat_reversible_j) / N / Math.max(r.sim.stop_time_s, 1);
+    try {
+      const lay = await api("/layout", { cell: r.design.cell, series: r.design.series, parallel: r.design.parallel,
+        gap_mm: r.design.gap_mm, layout: r.design.layout, thermistors: S.sensors, cooling: r.design.cooling,
+        ambient_c: r.preset.ambient_c, q_cell_w: Math.max(0, q), t_peak_0d_c: sm.t_cell_peak_c });
+      S.lastRun.layout = lay; renderLayout(lay);
+      toast("Sensor layout updated. Re-run to refresh the constraint checks.");
+    } catch (e) { toast(e.message); }
+    void c;
+  }
+
+  function exportLayout() {
+    if (!S.lastRun) return;
+    const r = S.lastRun;
+    download("volttwin_layout.json", JSON.stringify({
+      format: "volttwin-layout/1", cell: r.design.cell, series: r.design.series, parallel: r.design.parallel,
+      layout: r.design.layout, gap_mm: r.design.gap_mm, thermistors: S.sensors,
+      cells: r.layout.cells.map(c => ({ i: c.i, j: c.j, x_mm: +c.x.toFixed(3), y_mm: +c.y.toFixed(3) })),
+    }, null, 2), "application/json");
+  }
+  function importLayout(ev) {
+    const file = ev.target.files[0]; if (!file) return;
+    file.text().then(async txt => {
+      const o = JSON.parse(txt);
+      if (o.format !== "volttwin-layout/1") throw new Error("Not a VoltTwin layout file");
+      $("cell").value = o.cell; $("series").value = o.series; $("parallel").value = o.parallel;
+      $("layout").value = o.layout; $("gap").value = o.gap_mm; S.sensors = o.thermistors;
+      await runMission(); toast("Layout imported and re-run.");
+    }).catch(e => toast("Import failed: " + e.message)).finally(() => { ev.target.value = ""; });
+  }
+
+  // ------------------------------------------------------------------ compare
+  function renderWeights() {
+    $("weights").innerHTML = Object.entries(S.weights).map(([k, v]) =>
+      `<div class="wrow"><span>${esc(WEIGHT_LABELS[k] || k)}</span><input type="range" min="0" max="1" step="0.05" value="${v}" data-w="${k}"><span id="wv-${k}">${f(v, 2)}</span></div>`).join("");
+    $("weights").querySelectorAll("input").forEach(el => el.addEventListener("input", () => {
+      S.weights[el.dataset.w] = +el.value; $("wv-" + el.dataset.w).textContent = f(+el.value, 2);
+    }));
+  }
+  function renderCosts() {
+    const c = S.cost;
+    const rows = Object.entries(c.cell_price_inr).map(([k, v]) => [`Cell price ${k} (₹/cell)`, `cell:${k}`, v]);
+    rows.push(["BoP + BMS + enclosure (₹/pack)", "bop", c.bop_bms_enclosure_inr]);
+    ["forced_air", "sealed_plate"].forEach(k => rows.push([`Cooling extra: ${k} (₹)`, `cool:${k}`, c.cooling_extra_inr[k]]));
+    rows.push(["Fan power, forced air (W)", "fan:forced_air", c.fan_power_w.forced_air]);
+    $("costs").innerHTML = rows.map(r => `<div class="crow"><span>${esc(r[0])}</span><input type="number" min="0" step="any" value="${r[2]}" data-c="${r[1]}"></div>`).join("")
+      + `<p class="hint">${esc(c.note)}</p>`;
+    $("costs").querySelectorAll("input").forEach(el => el.addEventListener("input", () => {
+      const [kind, key] = el.dataset.c.split(":"), v = +el.value;
+      if (kind === "cell") c.cell_price_inr[key] = v;
+      else if (kind === "bop") c.bop_bms_enclosure_inr = v;
+      else if (kind === "cool") c.cooling_extra_inr[key] = v;
+      else if (kind === "fan") c.fan_power_w[key] = v;
+    }));
+  }
+  function costPayload() {
+    const c = S.cost; if (!c) return null;
+    return { cell_price_inr: c.cell_price_inr, bop_bms_enclosure_inr: c.bop_bms_enclosure_inr,
+      cooling_extra_inr: c.cooling_extra_inr, fan_power_w: c.fan_power_w, round_trip_eff: c.round_trip_eff };
+  }
+  function renderCustom() {
+    $("custom-list").innerHTML = S.custom.length ? "Custom designs: " + S.custom.map(c => esc(c.label)).join("; ") +
+      ` <a href="#" id="clear-custom">clear</a>` : "";
+    const el = $("clear-custom"); if (el) el.addEventListener("click", e => { e.preventDefault(); S.custom = []; renderCustom(); });
+  }
+
+  async function runCompare() {
+    const btn = $("run-compare"); btn.disabled = true; btn.textContent = "Comparing…";
+    try {
+      const amb = $("ambient").value.trim();
+      const r = await api("/compare", { preset: S.preset, custom: S.custom, cost: costPayload(), weights: S.weights,
+        ambient_c: amb === "" ? null : +amb });
+      S.lastCompare = r; renderCompare(r);
+    } catch (e) { toast("Comparison failed: " + e.message); }
+    finally { btn.disabled = false; btn.textContent = "Run comparison"; }
+  }
+
+  function renderCompare(r) {
+    const rec = r.recommendation;
+    const el = $("recommendation");
+    el.className = "reco " + (rec.key ? "has" : "none");
+    el.innerHTML = rec.key ? `<b>Recommended for ${r.mission === "e2w" ? "the two-wheeler" : "solar storage"}:</b> ${esc(rec.label)}<br><span class="small">${esc(rec.basis)}. ${esc(r.note)}</span><br><span class="small"><b>Next step:</b> ${esc(rec.next_step || "")}</span>`
+      : `<b>${esc(rec.label)}</b><br><span class="small">${esc(rec.basis)}</span>`;
+    el.dataset.reco = rec.key || "";
+    const e2w = r.mission === "e2w";
+    const cols = [
+      ["Design", x => `<b>${esc(x.label)}</b><br><span class="muted small">${esc(x.origin)}</span>`],
+      ["Status", x => chip(x.status === "REJECTED" ? "fail" : x.status === "PASS" ? "pass" : "warn", x.status)],
+      ["Failed constraints", x => x.failed.length ? x.failed.map(i => chip("fail", i)).join(" ") : '<span class="muted">none</span>'],
+      ["Score", x => x.score === null ? '<span class="muted">not ranked</span>' : f(x.score, 2), "num"],
+      ["Stop reason", x => stopChip(x.stop_reason).html],
+      ["Cooling", x => `<span title="${esc(x.cooling)}">${esc(x.cooling_short)}</span>` + (x.open_air ? ' <span class="badge assumed">open air</span>' : "")],
+      ["L × W × H (mm)", x => `${f(x.length_mm, 0)} × ${f(x.width_mm, 0)} × ${f(x.height_mm, 0)}`, "num"],
+      ["Volume (L)", x => f(x.core_volume_l, 2), "num"],
+      ["Cells / pack mass (kg)", x => `${f(x.mass_cells_kg, 2)} / ${f(x.mass_pack_kg, 2)}`, "num"],
+      ["Usable (Wh)", x => f(x.energy_usable_wh, 0), "num"],
+      [e2w ? "Delivered (Wh)" : "Unserved (Ah)", x => e2w ? f(x.kpi.delivered_wh, 0) : f(x.kpi.unserved_ah, 2), "num"],
+      ["Peak / hotspot (°C)", x => `${f(x.t_peak_c)} / ${f(x.t_hotspot_est_c)}`, "num"],
+      ["Thermistors / gap (K)", x => `${x.thermistors} / ${f(x.sensor_gap_k, 2)}`, "num"],
+      ["Charge 0.5C / 1C (min)", x => `${x.charge_time_std_min ? f(x.charge_time_std_min, 0) : "stopped"} / ${x.charge_time_fast_min ? f(x.charge_time_fast_min, 0) : esc(x.charge_fast_stop)}`, "num"],
+      ["EFC to 80 %", x => f(x.efc_to_eol, 0), "num"],
+      ["Years (cycling)", x => f(x.years_to_eol, 1), "num"],
+      ["Ageing model", x => esc(x.ageing_status.replace(/_/g, " "))],
+      ["Pack cost (₹)", x => f(x.pack_cost_inr, 0), "num"],
+      ["₹ per kWh delivered", x => f(x.inr_per_kwh_delivered, 1), "num"],
+    ];
+    $("compare-table").innerHTML = `<table id="cmp"><thead><tr>${cols.map(c => `<th class="${c[2] || ""}">${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${
+      r.rows.map(x => `<tr data-design="${esc(x.key)}" class="${x.key === rec.key ? "reco-row" : ""} ${x.status === "REJECTED" ? "rejected" : ""}">${cols.map(c => `<td class="${c[2] || ""}">${c[1](x)}</td>`).join("")}</tr>`).join("")
+    }</tbody></table><p class="hint">Mass includes an assumed BoP factor and cooling hardware. Hotspot is from the 2D screen. Life uses the mean cell temperature during the mission. Weights used: ${esc(Object.entries(r.weights).map(([k, v]) => `${WEIGHT_LABELS[k] || k} ${v}`).join(", "))}.</p>`;
+    renderCompareBars(r);
+  }
+
+  function renderCompareBars(r) {
+    const labels = r.rows.map(x => x.key.replace("option_", "Opt ").replace("baseline", "Base").replace("custom_", "C"));
+    const colors = r.rows.map(x => x.status === "REJECTED" ? C.cssVar("--fail") : x.key === r.recommendation.key ? C.cssVar("--ok") : C.cssVar("--accent"));
+    const specs = [
+      ["Pack mass incl. cooling (kg)", r.rows.map(x => x.mass_pack_kg), r.mission === "e2w" ? { y: 15, label: "15 kg target" } : null],
+      ["Hotspot estimate (°C)", r.rows.map(x => x.t_hotspot_est_c), { y: 60, label: "60 °C" }],
+      ["Years to 80 % (cycling)", r.rows.map(x => x.years_to_eol), null],
+      ["₹ per kWh delivered", r.rows.map(x => x.inr_per_kwh_delivered || 0), null],
+    ];
+    $("compare-bars").innerHTML = specs.map((s, k) => `<figure><figcaption>${esc(s[0])}</figcaption><canvas id="bar-${k}"></canvas></figure>`).join("");
+    specs.forEach((s, k) => C.barChart($("bar-" + k), { labels, values: s[1], colors, limit: s[2] }));
+  }
+
+  // ------------------------------------------------------------------ robustness
+  async function runRobust() {
+    const btn = $("run-robust"); btn.disabled = true; btn.textContent = "Running… (a few seconds)";
+    try {
+      if (S.presets[S.preset].mission === "e2w") {
+        const amb = $("robust-amb").value;
+        renderRobustE2W(await api(`/sensitivity/e2w?ambient_c=${amb}`));
+      } else {
+        renderRobustSolar(await api("/sensitivity/solar"));
+      }
+      $("robust").dataset.done = S.preset;
+    } catch (e) { toast("Robustness check failed: " + e.message); }
+    finally { btn.disabled = false; btn.textContent = "Run robustness check"; }
+  }
+
+  function renderRobustE2W(r) {
+    const g = r.grid;
+    const table = k => {
+      let h = `<table class="mtx"><thead><tr><th>DCIR ↓ / h<sub>eff</sub> →</th>${g.h_eff.map(x => `<th>${x} W/m²K${x === 20 ? " (nominal)" : ""}</th>`).join("")}</tr></thead><tbody>`;
+      g.dcir_mohm.forEach(d => {
+        h += `<tr><th>${d} mΩ${d === 25 ? " (nominal)" : d === 31 ? " (Phase 1)" : ""}</th>`;
+        g.h_eff.forEach(hh => {
+          const c = r.rows.find(x => x.dcir_mohm === d && x.h_eff === hh && x.dudt_scale === k);
+          const cls = !c.feasible ? "bad" : c.preferred_vs_baseline !== "option_c" ? "mid" : "ok";
+          const txt = !c.feasible ? `✗ ${c.failed.map(x => FAIL_SHORT[x] || x).join(", ")}` : `${f(c.t_hotspot_c)} °C${c.preferred_vs_baseline !== "option_c" ? " · baseline preferred" : ""}`;
+          h += `<td class="${cls}" title="peak ${f(c.t_peak_c)} °C, regen blocked ${c.regen_blocked}x, 0.5C charge ${c.charge_std_stop}, 1C charge ${c.charge_fast_stop}">${esc(txt)}<br><span class="small">regen blocked ${c.regen_blocked}× · 1C ${c.charge_fast_ok ? "ok" : "stopped"}</span></td>`;
+        });
+        h += "</tr>";
+      });
+      return h + "</tbody></table>";
+    };
+    $("robust").innerHTML = `<p id="robust-summary" data-feasible="${r.n_feasible}" data-cases="${r.n_cases}"><b>Ambient ${g.ambient_c.join(", ")} °C:</b> ${esc(r.summary)}</p>
+      ${r.design_limits.length ? `<ul class="expl">${r.design_limits.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      <div class="mtx-wrap"><div><h4>Entropic heat as assumed (dU/dT × 1)</h4>${table(1)}</div><div><h4>No entropic heat (dU/dT × 0)</h4>${table(0)}</div></div>
+      <p class="hint">Green: Option C feasible and preferred over the baseline. Amber: feasible but the baseline scores higher. Red: a constraint fails. Cells show the 2D hotspot estimate. ${esc(r.note)}</p>`;
+  }
+
+  function renderRobustSolar(r) {
+    const nm = r.factors.nmc_life_x, lf = r.factors.lfp_life_x;
+    let h = `<table class="mtx"><thead><tr><th>NMC life ↓ / LFP life →</th>${lf.map(x => `<th>× ${x}${x === 1 ? " (model)" : ""}</th>`).join("")}</tr></thead><tbody>`;
+    nm.forEach(n => {
+      h += `<tr><th>× ${n}${n === 1 ? " (model)" : ""}</th>`;
+      lf.forEach(l => {
+        const m = r.reversal_matrix.find(x => x.nmc_life_x === n && x.lfp_life_x === l);
+        const cls = m.lfp_wins === m.cases ? "ok" : m.lfp_wins === 0 ? "bad" : "mid";
+        h += `<td class="${cls}">LFP wins ${m.lfp_wins}/${m.cases}</td>`;
+      });
+      h += "</tr>";
+    });
+    h += "</tbody></table>";
+    $("robust").innerHTML = `<p id="robust-summary" data-reversals="${r.n_reversals}" data-cases="${r.n_cases}">${esc(r.summary)}</p>${h}
+      <p class="hint">Each cell covers ${r.factors.ambient_c.length} ambients × ${r.factors.lfp_price_inr.length} LFP prices (${r.factors.lfp_price_inr.join(", ")} ₹) × ${r.factors.nmc_price_inr.length} NMC prices (${r.factors.nmc_price_inr.join(", ")} ₹). Winner counts: ${esc(Object.entries(r.winner_counts).map(([k, v]) => `${k} ${v}`).join(", "))}. ${esc(r.note)}</p>`;
+  }
+
+  // ------------------------------------------------------------------ requirements
+  async function loadRequirements() {
+    if ($("req-table").dataset.loaded) return;
+    try {
+      const r = await api("/requirements");
+      const st = s => chip(s === "met" ? "pass" : s === "partial" ? "warn" : "fail", s);
+      $("req-table").innerHTML = `<table><thead><tr><th>#</th><th>Brief asks for</th><th>Status</th><th>Where a judge sees it</th><th>Evidence</th><th>Gap</th></tr></thead><tbody>${
+        r.case_brief.map(x => `<tr data-req="${esc(x.id)}"><td>${esc(x.id)}</td><td>${esc(x.brief)}</td><td>${st(x.status)}</td><td>${esc(x.where)}</td><td><code>${esc(x.evidence)}</code></td><td>${esc(x.gap || "")}</td></tr>`).join("")}</tbody></table>`;
+      $("r1-table").innerHTML = `<table><thead><tr><th>Round 1 promise</th><th>Status</th><th>Note</th></tr></thead><tbody>${
+        r.round1_promises.map(x => `<tr><td>${esc(x.promise)}</td><td>${st(x.status)}</td><td>${esc(x.note)}</td></tr>`).join("")}</tbody></table>`;
+      $("req-table").dataset.loaded = "1";
+    } catch (e) { toast(e.message); }
+  }
+
+  // ------------------------------------------------------------------ assumptions & reconciliation
+  function renderCellParams() {
+    const c = S.cells[$("cell").value]; if (!c) return;
+    $("cell-params").innerHTML = `<p class="note">${esc(c.name)} · ${esc(c.chemistry)}. ${c.notes.map(esc).join(" ")}</p>
+      <table><thead><tr><th>Parameter</th><th class="num">Value</th><th>Unit</th><th>Kind</th><th>Source</th></tr></thead><tbody>${
+      Object.entries(c.params).map(([k, p]) => `<tr><td>${esc(k)}</td><td class="num">${esc(p.value)}</td><td>${esc(p.unit)}</td><td>${badge(p.kind)}</td><td>${esc(p.source)}</td></tr>`).join("")
+    }<tr><td>OCV(SOC) curve</td><td class="num">table</td><td>V</td><td>${badge("assumed")}</td><td>${esc(c.ocv_curve.source)}</td></tr></tbody></table>`;
+  }
+
+  async function loadReconciliation() {
+    try {
+      const r = await api("/reconcile");
+      $("lfp-recon").innerHTML = `<table><thead><tr><th>Cell</th><th class="num">Ah</th><th class="num">g</th><th class="num">Wh</th><th class="num">Cells kg</th><th>Data</th><th>Used by</th></tr></thead><tbody>${
+        r.lfp_cells.map(x => `<tr><td>${esc(x.cell)}</td><td class="num">${f(x.q_ah, 2)}</td><td class="num">${f(x.mass_g, 1)}</td><td class="num">${f(x.energy_15s13p_wh, 0)}</td><td class="num">${f(x.mass_cells_15s13p_kg, 2)}</td><td>${badge(x.source_quality)}</td><td>${esc(x.used_by)}</td></tr>`).join("")
+      }</tbody></table><p class="hint">The blueprint's "LFP is 20 % short of 2 kWh" applies only to the A123 2.5 Ah cell. The Round 1 deck uses the 3.3 Ah PLB 33A (2.06 kWh). Every LFP option at 15S13P is over the 15 kg two-wheeler target on cell mass alone.</p>`;
+      $("cool-recon").innerHTML = `<table><thead><tr><th>Pack</th><th>Scenario</th><th class="num">Pack R<sub>th</sub> (K/W)</th><th class="num">Equivalent h (W/m²K)</th><th>Source</th></tr></thead><tbody>${
+        r.cooling.map(x => `<tr><td>${esc(x.pack)}</td><td>${esc(x.scenario)}</td><td class="num">${f(x.rth_pack_k_w, 3)}</td><td class="num">${f(x.equivalent_h_w_m2k, 1)}</td><td>${esc(x.source)}</td></tr>`).join("")
+      }</tbody></table><p class="hint">R<sub>th</sub> = 1 / (N·h·A). The deck's "forced air" 0.12 K/W on 13S9P equals only h ≈ 15 W/m²K, which is closer to a sealed conduction plate than to the blueprint's 45 W/m²K forced air. The deck's passive 0.35 K/W (h ≈ 5) is more pessimistic than the blueprint's natural convection (h = 8).</p>`;
+      const hb = r.heat_benchmark;
+      $("heat-bench").innerHTML = `<table><thead><tr><th>Case</th><th class="num">R cell (mΩ)</th><th class="num">R pack (mΩ)</th><th class="num">I (A)</th><th class="num">Heat (W)</th></tr></thead><tbody>${
+        hb.rows.map(x => `<tr><td>${esc(x.case)}</td><td class="num">${f(x.r_cell_mohm, 1)}</td><td class="num">${f(x.r_pack_mohm, 2)}</td><td class="num">${f(x.i_pack_a, 1)}</td><td class="num"><b>${f(x.heat_w, 3)}</b></td></tr>`).join("")
+      }</tbody></table>
+      <ul class="expl">${hb.explanation.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+      <p class="note">${esc(hb.rounding_note)} ${esc(hb.current_note)} ${esc(hb.ratio_note)}</p>
+      <table><thead><tr><th>What a pulse DCIR test would read with Stage 1 parameters</th><th class="num">mΩ</th></tr></thead><tbody>${
+        Object.entries(hb.stage1_dcir_equivalent_mohm).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${f(v, 1)}</td></tr>`).join("")}</tbody></table>
+      <table><thead><tr><th>Dynamic model, 1C discharge at 25 °C (mean over the run)</th><th class="num">W</th></tr></thead><tbody>${
+        Object.entries(hb.dynamic_1c_25c).map(([k, v]) => `<tr><td>${esc(k.replace(/_/g, " "))}</td><td class="num">${f(v, 1)}</td></tr>`).join("")}</tbody></table>`;
+    } catch (e) { toast("Could not load reconciliation: " + e.message); }
+  }
+
+  // ------------------------------------------------------------------ export
+  function exportJSON() {
+    if (!S.lastRun) return toast("Run a mission first.");
+    download(`volttwin_${S.preset}_results.json`, JSON.stringify({
+      exported_at: new Date().toISOString(), config: config(), preset: S.preset, thermistors: S.sensors,
+      mission_result: S.lastRun, comparison: S.lastCompare,
+    }, null, 2), "application/json");
+  }
+  function exportCSV() {
+    if (!S.lastRun) return toast("Run a mission first.");
+    const s = S.lastRun.sim.series, keys = Object.keys(s);
+    const lines = [`# VoltTwin ${S.preset} | ${S.lastRun.design.series}S${S.lastRun.design.parallel}P ${S.lastRun.design.cell} | cooling ${S.lastRun.design.cooling} | stop_reason ${S.lastRun.sim.stop_reason}`, keys.join(",")];
+    for (let k = 0; k < s.t_s.length; k++) lines.push(keys.map(c => s[c][k]).join(","));
+    download(`volttwin_${S.preset}_timeseries.csv`, lines.join("\n"), "text/csv");
+  }
+  function exportCompareCSV() {
+    if (!S.lastCompare) return toast("Run the comparison first.");
+    const cols = ["key", "label", "config", "cell", "cooling", "status", "failed", "score", "stop_reason", "length_mm", "width_mm", "height_mm",
+      "core_volume_l", "mass_cells_kg", "mass_pack_kg", "energy_usable_wh", "t_peak_c", "t_hotspot_est_c", "thermistors", "sensor_gap_k",
+      "efc_to_eol", "years_to_eol", "ageing_status", "pack_cost_inr", "inr_per_kwh_delivered"];
+    const q = v => { const s = Array.isArray(v) ? v.join(" ") : (v ?? ""); return /[",]/.test(String(s)) ? `"${String(s).replace(/"/g, '""')}"` : s; };
+    const lines = [cols.join(",")].concat(S.lastCompare.rows.map(r => cols.map(c => q(r[c])).join(",")));
+    download(`volttwin_${S.preset}_comparison.csv`, lines.join("\n"), "text/csv");
+  }
+
+  window.VoltTwin = { state: S, runMission, runCompare };
+  init().catch(e => toast("Startup failed: " + e.message));
+})();

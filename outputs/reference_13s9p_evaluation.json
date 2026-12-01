@@ -1,0 +1,418 @@
+{
+  "design": {
+    "cell": "INR21700-50E",
+    "series": 13,
+    "parallel": 9,
+    "mission": "e2w",
+    "cooling": "natural convection, h = 8 W/m2K (assumed, Zhukauskas-range)",
+    "ambient_c": 35.0,
+    "discharge_c_rate": 1.0,
+    "charge_c_rate": 0.5
+  },
+  "sizing": {
+    "n_cells": {
+      "value": 117,
+      "unit": "-",
+      "kind": "derived",
+      "note": "S x P"
+    },
+    "v_nom": {
+      "value": 47.19,
+      "unit": "V",
+      "kind": "derived",
+      "note": "S x V_nom,cell"
+    },
+    "v_max": {
+      "value": 54.6,
+      "unit": "V",
+      "kind": "derived",
+      "note": "S x V_max,cell (charger/BMS must handle this)"
+    },
+    "v_min": {
+      "value": 32.5,
+      "unit": "V",
+      "kind": "derived",
+      "note": "S x V_min,cell (absolute datasheet floor)"
+    },
+    "capacity_ah": {
+      "value": 44.1,
+      "unit": "Ah",
+      "kind": "derived",
+      "note": "P x standard capacity"
+    },
+    "capacity_1c_ah": {
+      "value": 42.777,
+      "unit": "Ah",
+      "kind": "derived",
+      "note": "P x rated/minimum capacity"
+    },
+    "energy_nom_wh": {
+      "value": 2081.079,
+      "unit": "Wh",
+      "kind": "derived",
+      "note": "V_nom x Ah (nameplate, not integrated)"
+    },
+    "energy_usable_wh": {
+      "value": 1872.9711000000002,
+      "unit": "Wh",
+      "kind": "derived",
+      "note": "nameplate x DoD 0.90 (DoD is a project choice)"
+    },
+    "r_cell_eff_mohm": {
+      "value": 25.0,
+      "unit": "mOhm",
+      "kind": "assumed",
+      "note": "effective DC resistance R0+R1 at 25 C"
+    },
+    "r_pack_mohm": {
+      "value": 36.111111111111114,
+      "unit": "mOhm",
+      "kind": "derived",
+      "note": "(S/P) x R_cell, cells only, no busbars/welds"
+    },
+    "i_1c_a": {
+      "value": 44.1,
+      "unit": "A",
+      "kind": "derived",
+      "note": "1C = pack capacity in A"
+    },
+    "i_dis_cont_a": {
+      "value": 88.2,
+      "unit": "A",
+      "kind": "derived",
+      "note": "P x datasheet continuous discharge"
+    },
+    "c_rate_dis_cont": {
+      "value": 2.0,
+      "unit": "1/h",
+      "kind": "derived",
+      "note": ""
+    },
+    "i_charge_std_a": {
+      "value": 22.05,
+      "unit": "A",
+      "kind": "derived",
+      "note": "P x datasheet standard charge"
+    },
+    "i_charge_max_a": {
+      "value": 44.1,
+      "unit": "A",
+      "kind": "derived",
+      "note": "P x datasheet max charge"
+    },
+    "joule_heat_1c_w": {
+      "value": 70.22925000000001,
+      "unit": "W",
+      "kind": "derived",
+      "note": "I^2 R_pack at 1C (= N I_cell^2 R_cell)"
+    },
+    "joule_heat_2c_w": {
+      "value": 280.91700000000003,
+      "unit": "W",
+      "kind": "derived",
+      "note": "I^2 R_pack at 2C"
+    },
+    "ohmic_eff_1c": {
+      "value": 0.9662534435261708,
+      "unit": "-",
+      "kind": "derived",
+      "note": "1 - I R / V_nom"
+    },
+    "mass_cells_kg": {
+      "value": 8.1315,
+      "unit": "kg",
+      "kind": "derived",
+      "note": "N x cell mass"
+    },
+    "mass_pack_kg": {
+      "value": 10.408320000000002,
+      "unit": "kg",
+      "kind": "assumed",
+      "note": "cells x (1 + 0.28) BoP factor; needs CAD BOM"
+    },
+    "specific_energy_cells_wh_kg": {
+      "value": 255.92805755395682,
+      "unit": "Wh/kg",
+      "kind": "derived",
+      "note": "cell level"
+    },
+    "specific_energy_pack_wh_kg": {
+      "value": 199.94379496402877,
+      "unit": "Wh/kg",
+      "kind": "assumed",
+      "note": "with assumed BoP"
+    },
+    "pitch_mm": {
+      "value": 23.25,
+      "unit": "mm",
+      "kind": "derived",
+      "note": "d + gap"
+    },
+    "length_mm": {
+      "value": 315.875,
+      "unit": "mm",
+      "kind": "derived",
+      "note": "staggered"
+    },
+    "width_mm": {
+      "value": 186.3307251039056,
+      "unit": "mm",
+      "kind": "derived",
+      "note": "staggered"
+    },
+    "height_mm": {
+      "value": 85.8,
+      "unit": "mm",
+      "kind": "derived",
+      "note": "cell height + 15.0 mm axial allowance (assumed)"
+    },
+    "core_volume_l": {
+      "value": 5.049949286570432,
+      "unit": "L",
+      "kind": "derived",
+      "note": "bounding box of cell core (no enclosure)"
+    },
+    "packing_fraction": {
+      "value": 0.5817546358851432,
+      "unit": "-",
+      "kind": "derived",
+      "note": "cell volume / core volume"
+    },
+    "busbar_area_mm2": {
+      "value": 29.400000000000002,
+      "unit": "mm^2",
+      "kind": "derived",
+      "note": "continuous current / 3.0 A/mm^2 (assumed density)"
+    },
+    "busbar_width_mm": {
+      "value": 19.6,
+      "unit": "mm",
+      "kind": "derived",
+      "note": "at 1.5 mm copper"
+    }
+  },
+  "discharge": {
+    "stop_reason": "SOC_EMPTY",
+    "summary": {
+      "duration_s": 3602.0,
+      "soc_end": 0.0,
+      "t_cell_end_c": 56.32384199783733,
+      "t_cell_peak_c": 56.32384199783733,
+      "t_cell_min_c": 35.0,
+      "t_rise_peak_k": 21.323841997837327,
+      "v_cell_min_v": 2.508187031864794,
+      "v_cell_max_v": 4.13238,
+      "ah_discharged": 44.124500000001355,
+      "ah_charged": 0.0,
+      "cell_ah_throughput": 4.902722222222316,
+      "energy_terminal_wh": 2084.959716348559,
+      "energy_ocv_wh": 2141.3551250000237,
+      "heat_ohmic_j": 122299.85555608469,
+      "heat_polarization_j": 80412.8825487711,
+      "heat_reversible_j": 198306.44722365617,
+      "heat_busbar_j": 0.0,
+      "heat_to_ambient_conv_j": 227624.364123098,
+      "heat_to_ambient_rad_j": 0.0,
+      "rc_stored_energy_j": 315.68785400868467,
+      "electrical_balance_residual_j": -4.6566128730773926e-09,
+      "rc_balance_residual_j": -4.954813587560352,
+      "round_trip_loss_j": 202712.7381048558
+    },
+    "violations": [
+      {
+        "reason": "SOC_EMPTY",
+        "t_s": 3602.0,
+        "detail": "SOC reached 0"
+      }
+    ]
+  },
+  "charge": {
+    "stop_reason": "CV_TAPER_COMPLETE",
+    "summary": {
+      "duration_s": 6882.0,
+      "soc_end": 0.9956854346683325,
+      "t_cell_end_c": 33.264108142121124,
+      "t_cell_peak_c": 35.0,
+      "t_cell_min_c": 32.66050393651108,
+      "t_rise_peak_k": 0.0,
+      "v_cell_min_v": 3.48381,
+      "v_cell_max_v": 4.2,
+      "ah_discharged": 0.0,
+      "ah_charged": 39.49972766887378,
+      "cell_ah_throughput": 4.388858629874579,
+      "energy_terminal_wh": -1977.2962847255492,
+      "energy_ocv_wh": -1948.527387423574,
+      "heat_ohmic_j": 62223.64920226956,
+      "heat_polarization_j": 41346.38720688338,
+      "heat_reversible_j": -171055.99595517907,
+      "heat_busbar_j": 0.0,
+      "heat_to_ambient_conv_j": -53370.55490368401,
+      "heat_to_ambient_rad_j": 0.0,
+      "rc_stored_energy_j": 1.5933608333023717,
+      "electrical_balance_residual_j": 1.129956217482686e-08,
+      "rc_balance_residual_j": -3.599482887296121,
+      "round_trip_loss_j": 103570.03640915293
+    },
+    "violations": [],
+    "charge_time_min": 114.7
+  },
+  "ageing": {
+    "model": "Illustrative NMC: anchored to 50E datasheet (80 % @ 500 cyc), x2 per +10 K, plating penalty < 15 C",
+    "status": "illustrative_assumed",
+    "chemistry": "NMC",
+    "inputs": {
+      "cell_temp_c": 45.66192099891866,
+      "c_rate": 1.0,
+      "dod": 0.9,
+      "cycles_per_day": 1.0,
+      "eol_loss_pct": 20.0
+    },
+    "efc_to_eol": 177.98276468574187,
+    "years_to_eol_cycling_only": 0.5418044587084988,
+    "preger_band_efc": [
+      200.0,
+      2500.0
+    ],
+    "warnings": [
+      "NMC coefficients are assumed, not fitted; show as illustrative only.",
+      "EFC 178 outside Preger 2020 NMC band (200.0, 2500.0) (protocol spread is large)."
+    ]
+  },
+  "checks": {
+    "status": "PASS_WITH_WARNINGS",
+    "n_fail": 0,
+    "n_warn": 2,
+    "findings": [
+      {
+        "id": "BUS_VOLTAGE_WINDOW",
+        "severity": "pass",
+        "basis": "project_rule",
+        "message": "Nominal 47.2 V vs 48 V-class window 44.0-52.0 V",
+        "value": 47.19,
+        "limit": [
+          44.0,
+          52.0
+        ]
+      },
+      {
+        "id": "MAX_VOLTAGE_60V",
+        "severity": "pass",
+        "basis": "project_rule",
+        "message": "Full-charge 54.60 V vs 60 V DC low-voltage boundary (verify with applicable standard)",
+        "value": 54.6,
+        "limit": 60.0
+      },
+      {
+        "id": "DISCHARGE_CURRENT",
+        "severity": "pass",
+        "basis": "datasheet",
+        "message": "Continuous discharge 44.1 A vs 88.2 A (P x cell limit; warn above 80 %)",
+        "value": 44.1,
+        "limit": 88.2
+      },
+      {
+        "id": "CHARGE_CURRENT",
+        "severity": "pass",
+        "basis": "datasheet",
+        "message": "Charge 22.1 A (within standard charge; std 22.1 A, max 44.1 A)",
+        "value": 22.05,
+        "limit": [
+          22.05,
+          44.1
+        ]
+      },
+      {
+        "id": "CHARGE_TEMPERATURE",
+        "severity": "pass",
+        "basis": "datasheet",
+        "message": "Charge at 35.0 C vs 0.0-45.0 C: charging allowed",
+        "value": 35.0,
+        "limit": [
+          0.0,
+          45.0
+        ]
+      },
+      {
+        "id": "SIM_PEAK_TEMPERATURE",
+        "severity": "warn",
+        "basis": "physics",
+        "message": "Predicted lumped peak 56.3 C vs discharge limit 60.0 C (warn 55.0 C, team choice). Lumped model cannot see hot spots.",
+        "value": 56.32,
+        "limit": 60.0
+      },
+      {
+        "id": "CELL_GAP",
+        "severity": "pass",
+        "basis": "project_rule",
+        "message": "Cell-to-cell gap 2.0 mm vs 2.0 mm (spacer wall + isolation; team rule, not a number taken from AIS-156)",
+        "value": 2.0,
+        "limit": 2.0
+      },
+      {
+        "id": "MASS_PACK",
+        "severity": "pass",
+        "basis": "project_rule",
+        "message": "Estimated pack 10.4 kg vs 15.0 kg (BoP factor assumed)",
+        "value": 10.41,
+        "limit": 15.0
+      },
+      {
+        "id": "AIS156_TEMP_SENSORS",
+        "severity": "pass",
+        "basis": "ais156_advisory",
+        "message": "4 temperature sensors vs >= 4 (blueprint reading of AIS-156 Amd 3 Phase 2; confirm against the standard text)",
+        "value": 4,
+        "limit": 4
+      },
+      {
+        "id": "AIS156_IPX7_COOLING",
+        "severity": "pass",
+        "basis": "ais156_advisory",
+        "message": "Cooling concept is compatible with a sealed enclosure",
+        "value": false,
+        "limit": false
+      },
+      {
+        "id": "AIS156_ACTIVE_PARALLEL_PROTECTION",
+        "severity": "warn",
+        "basis": "ais156_advisory",
+        "message": "Active parallel-circuit protection not declared in design inputs",
+        "value": null,
+        "limit": null
+      },
+      {
+        "id": "AIS156_PROPAGATION_WARNING",
+        "severity": "not_verifiable",
+        "basis": "ais156_advisory",
+        "message": "Audio-visual warning >= 5 min before fire/explosion in the thermal-propagation test: requires a physical test; VoltTwin cannot verify",
+        "value": null,
+        "limit": null
+      },
+      {
+        "id": "AIS156_IS16893_CELL_TESTS",
+        "severity": "not_verifiable",
+        "basis": "ais156_advisory",
+        "message": "Cell tests to IS 16893 Parts 2 & 3 at an NABL lab: physical test only",
+        "value": null,
+        "limit": null
+      },
+      {
+        "id": "AIS156_IPX7_IMMERSION",
+        "severity": "not_verifiable",
+        "basis": "ais156_advisory",
+        "message": "IPX7 immersion survival: physical test only",
+        "value": null,
+        "limit": null
+      },
+      {
+        "id": "AIS156_BMS_EMC",
+        "severity": "not_verifiable",
+        "basis": "ais156_advisory",
+        "message": "BMS EMC (AIS 004 Part 3): physical test only",
+        "value": null,
+        "limit": null
+      }
+    ],
+    "disclaimer": "Advisory screening only. AIS-156 items are an evidence map, not a compliance claim."
+  }
+}

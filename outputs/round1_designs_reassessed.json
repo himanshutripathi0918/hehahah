@@ -1,0 +1,75 @@
+{
+  "baseline": {
+    "label": "Baseline: 13S9P NMC, passive",
+    "deck": {
+      "t_peak_c": 59.6,
+      "kwh_usable": 1.87,
+      "mass_kg": 10.4
+    },
+    "poster_formula_recomputed": {
+      "heat_w": 70.22925000000002,
+      "t_peak_c": 59.58023750000001
+    },
+    "full_model_1C_discharge_peak_c": 60.00510738422302,
+    "full_model_1C_charge_peak_c": 37.15044849820753,
+    "full_model_charge_stop": "CV_TAPER_COMPLETE",
+    "full_model_charge_time_min": 64.13333333333334,
+    "checks_status": "REJECTED",
+    "fails": [
+      "SIM_PEAK_TEMPERATURE"
+    ],
+    "warns": [
+      "CHARGE_CURRENT",
+      "AIS156_ACTIVE_PARALLEL_PROTECTION"
+    ]
+  },
+  "option_a": {
+    "label": "Option A: 13S9P NMC, forced air",
+    "deck": {
+      "t_peak_c": 43.4,
+      "kwh_usable": 1.87,
+      "mass_kg": 11.4
+    },
+    "poster_formula_recomputed": {
+      "heat_w": 70.22925000000002,
+      "t_peak_c": 43.42751
+    },
+    "full_model_1C_discharge_peak_c": 48.110136090713134,
+    "full_model_1C_charge_peak_c": 36.2242126000663,
+    "full_model_charge_stop": "CV_TAPER_COMPLETE",
+    "full_model_charge_time_min": 64.23333333333333,
+    "checks_status": "REJECTED",
+    "fails": [
+      "AIS156_IPX7_COOLING"
+    ],
+    "warns": [
+      "CHARGE_CURRENT",
+      "AIS156_ACTIVE_PARALLEL_PROTECTION"
+    ]
+  },
+  "option_b": {
+    "label": "Option B: 15S13P LFP, passive",
+    "deck": {
+      "t_peak_c": 49.9,
+      "kwh_usable": 1.85,
+      "mass_kg": 21.4
+    },
+    "poster_formula_recomputed": {
+      "heat_w": 42.471,
+      "t_peak_c": 49.86485
+    },
+    "full_model_1C_discharge_peak_c": 42.4897467731578,
+    "full_model_1C_charge_peak_c": 39.069790002710576,
+    "full_model_charge_stop": "CV_TAPER_COMPLETE",
+    "full_model_charge_time_min": 55.666666666666664,
+    "checks_status": "REJECTED",
+    "fails": [
+      "MASS_CELLS_ONLY",
+      "MASS_PACK"
+    ],
+    "warns": [
+      "CHARGE_CURRENT",
+      "AIS156_ACTIVE_PARALLEL_PROTECTION"
+    ]
+  }
+}

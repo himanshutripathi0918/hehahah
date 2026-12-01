@@ -1,0 +1,5 @@
+Python 3.13.18
+v22.23.5
+playwright chromium (preinstalled)
+Linux x86_64
+Mon Nov 23 21:35:03 UTC 2026

@@ -1,0 +1,7 @@
+scenario,blueprint_expects,volttwin_blueprint_assumptions_peak_c,volttwin_full_model_peak_c,full_model_enforced_stop_reason,full_model_enforced_stop_time_s,full_model_delivered_ah
+S1 NMC 0.5C 25C passive,<5 K rise,29.67,34.45,SOC_EMPTY,7200,44.1
+S1 LFP-3200 0.5C 25C passive,<5 K rise,26.15,26.68,SOC_EMPTY,7200,41.6
+S2 NMC 2C 45C passive,92.8 C,92.78,90.45,T_MAX_DISCHARGE,437,10.71
+S2 NMC 2C 45C forced,58.5 C,58.49,57.94,V_MIN_CUTOFF,1790,43.86
+S3 NMC 1C 45C passive,61.4 C,61.4,65.94,T_MAX_DISCHARGE,1698,20.8
+S3 Wang LFP 0.5C EFC 35C -> 45C,1714 -> 849,1714 -> 849,,,,

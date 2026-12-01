@@ -1,0 +1,4 @@
+# Tests (python -m pytest). The browser E2E additionally needs Node.js + Playwright (optional).
+-r requirements.txt
+httpx>=0.27
+pytest>=8.0
