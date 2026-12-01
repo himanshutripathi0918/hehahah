@@ -171,21 +171,21 @@ def run_mission(cell_key: str, series: int, parallel: int, preset: str, *, cooli
     # of the mission (informational: logged, not a pass/fail check).
     charge = {}
     t_end_mission = s["t_cell_end_c"]
-    for name, c_rate, fail_sev, t_start in [("standard_0p5c", 0.5, "fail", ta), ("fast_1c", 1.0, "warn", ta),
+    for name, c_rate, fail_sev, t0c in [("standard_0p5c", 0.5, "fail", ta), ("fast_1c", 1.0, "warn", ta),
                                             ("post_trip_0p5c", 0.5, None, t_end_mission)]:
         q_pack = fs["capacity_ah"]
         ch = simulate(cell, series, parallel,
                       constant_current(-c_rate * q_pack, 4.0 * 3600.0 / c_rate, cv_hold=True),
-                      ambient_c=ta, t0_c=t_start, soc0=soc_floor, thermal=th, dt=2.0, max_points=200)
+                      ambient_c=ta, t0_c=t0c, soc0=soc_floor, thermal=th, dt=2.0, max_points=200)
         ok = ch.stop_reason.value in ("CV_TAPER_COMPLETE", "SOC_FULL")
         charge[name] = {"c_rate": c_rate, "current_a": c_rate * q_pack, "stop_reason": ch.stop_reason.value,
                         "time_min": ch.stop_time_s / 60.0, "soc_start": soc_floor, "soc_end": ch.summary["soc_end"],
-                        "t_start_c": t_start, "t_peak_c": ch.summary["t_cell_peak_c"], "completed": ok}
+                        "t_start_c": t0c, "t_peak_c": ch.summary["t_cell_peak_c"], "completed": ok}
         if fail_sev is None:
             continue
         if ok:
             sev, msg = "pass", (f"{c_rate:g}C CC-CV charge {soc_floor * 100:.0f}->100 % in {ch.stop_time_s / 60:.0f} min, "
-                                f"peak {ch.summary['t_cell_peak_c']:.1f} C (start {t_start:.1f} C, ambient {ta:g} C)")
+                                f"peak {ch.summary['t_cell_peak_c']:.1f} C (start {t0c:.1f} C, ambient {ta:g} C)")
         else:
             sev, msg = fail_sev, (f"{c_rate:g}C charge stopped by {ch.stop_reason.value} after {ch.stop_time_s / 60:.0f} min "
                                   f"at SOC {ch.summary['soc_end'] * 100:.0f} % (ambient {ta:g} C)")
