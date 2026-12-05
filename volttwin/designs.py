@@ -9,6 +9,25 @@ from .cells import cell_with_overrides
 from .ecm_thermal import COOLING_PRESETS, ThermalConfig, constant_current, simulate
 from .pack_sizing import DOD, PackDesign, flat, size_pack
 
+# The reference designs. Single source for the API, the UI (names, tags) and the Demo Lab.
+# name/tag/short are display names; the letter tag is shown small next to the name.
+DESIGNS: Dict[str, dict] = {
+    "baseline": {"label": "Baseline: 13S9P NMC 50E, passive sealed", "cell": "INR21700-50E", "series": 13,
+                 "parallel": 9, "cooling": "passive", "origin": "Round 1 baseline",
+                 "name": "Passive sealed", "tag": "Baseline", "short": "Passive"},
+    "option_a": {"label": "Option A: 13S9P NMC 50E, open forced air", "cell": "INR21700-50E", "series": 13,
+                 "parallel": 9, "cooling": "forced_air", "origin": "Round 1 Option A (deck's pick for e-2W)",
+                 "name": "Open forced air", "tag": "A", "short": "Forced air"},
+    "option_b": {"label": "Option B: 15S13P LFP 33A, passive", "cell": "IFR26650-33A", "series": 15,
+                 "parallel": 13, "cooling": "passive", "origin": "Round 1 Option B",
+                 "name": "LFP passive", "tag": "B", "short": "LFP"},
+    "option_c": {"label": "Option C: 13S9P NMC 50E, sealed conduction plate", "cell": "INR21700-50E", "series": 13,
+                 "parallel": 9, "cooling": "sealed_plate", "origin": "New in Round 2: sealed alternative to Option A",
+                 "name": "Sealed + Al plate", "tag": "C", "short": "Al plate"},
+}
+# Recommended design per mission (the comparison's pick under default inputs); a scenario opens on it.
+RECOMMENDED = {"e2w": "option_c", "stationary_ess": "option_b"}
+
 # Round 1 deck: 35 C ambient, 1C charge, 55 C / 15 kg limits, 90 % DoD
 ROUND1_DESIGNS = {
     "baseline": {"label": "Baseline: 13S9P NMC, passive", "cell": "INR21700-50E", "S": 13, "P": 9,

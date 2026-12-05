@@ -64,6 +64,7 @@ PRESETS: Dict[str, dict] = {
         "ambient_c": 35.0,
         "dt": 1.0,
         "builder": e2w_drive_cycle,
+        "default_design": "option_c",
         "description": "Repeated 120 s micro-trips: 1.6C / 1.2C pulses, 0.6-0.7C cruise, -0.25C regen, idle. "
                        "Runs until the first hard stop (normally DOD_LIMIT: SOC reaches the 10 % floor of the 90 % DoD window). Synthetic, assumed.",
     },
@@ -74,6 +75,7 @@ PRESETS: Dict[str, dict] = {
         "ambient_c": 30.0,
         "dt": 5.0,
         "builder": solar_day,
+        "default_design": "option_b",
         "description": "06:00 start at 20 % SOC. Solar bell peaking at 0.45C minus 0.08C base load, CC-CV with "
                        "curtailment when full, 0.12C evening load, 0.03C overnight. Synthetic, assumed.",
     },

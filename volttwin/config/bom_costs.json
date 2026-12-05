@@ -1,0 +1,15 @@
+{
+  "_note": "ASSUMED placeholder unit costs in INR for the Demo Lab bill of materials. Not supplier quotes. Replace every value with real quotes before any cost claim. Shown in the UI as '₹ (assumed)'.",
+  "currency": "INR",
+  "label": "₹ (assumed)",
+  "cell_inr": {"INR21700-50E": 350, "IFR26650-33A": 250, "ANR26650M1-B": 600, "IFR26650-3200": 220},
+  "bms_inr": 3500,
+  "enclosure_inr": 2500,
+  "cooling_hardware_inr": {
+    "passive": {"item": "none (natural convection)", "inr": 0},
+    "sealed_plate": {"item": "aluminium conduction plate + fins", "inr": 2500},
+    "forced_air": {"item": "fan + duct", "inr": 1500},
+    "forced_air_high": {"item": "high-flow fan + duct", "inr": 2500}
+  },
+  "_consistency": "bms_inr + enclosure_inr = 6000 = COST_DEFAULTS.bop_bms_enclosure_inr and the cooling items equal COST_DEFAULTS.cooling_extra_inr, so the BoM total equals the pack cost used for ₹/kWh elsewhere."
+}

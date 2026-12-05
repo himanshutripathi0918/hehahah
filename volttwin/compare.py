@@ -32,16 +32,7 @@ COST_DEFAULTS = {
     "note": "Placeholder assumptions for illustration. Replace with supplier quotes before any cost claim.",
 }
 
-DESIGNS: Dict[str, dict] = {
-    "baseline": {"label": "Baseline: 13S9P NMC 50E, passive sealed", "cell": "INR21700-50E", "series": 13,
-                 "parallel": 9, "cooling": "passive", "origin": "Round 1 baseline"},
-    "option_a": {"label": "Option A: 13S9P NMC 50E, open forced air", "cell": "INR21700-50E", "series": 13,
-                 "parallel": 9, "cooling": "forced_air", "origin": "Round 1 Option A (deck's pick for e-2W)"},
-    "option_b": {"label": "Option B: 15S13P LFP 33A, passive", "cell": "IFR26650-33A", "series": 15,
-                 "parallel": 13, "cooling": "passive", "origin": "Round 1 Option B"},
-    "option_c": {"label": "Option C: 13S9P NMC 50E, sealed conduction plate", "cell": "INR21700-50E", "series": 13,
-                 "parallel": 9, "cooling": "sealed_plate", "origin": "New in Round 2: sealed alternative to Option A"},
-}
+from .designs import DESIGNS  # noqa: E402  (single source: volttwin/designs.py)
 
 COOLING_MASS_KG = {"passive": 0.0, "forced_air": 0.6, "forced_air_high": 0.9, "sealed_plate": 0.9,
                    "round1_passive": 0.0, "round1_forced": 1.0}  # assumed hardware mass (fan/duct, plate/fins)
@@ -206,6 +197,8 @@ def run_mission(cell_key: str, series: int, parallel: int, preset: str, *, cooli
     kpi["fan_energy_wh"] = fan_w * sim.stop_time_s / 3600.0
     kpi["cooling_mass_kg"] = COOLING_MASS_KG.get(cooling, 0.0)
     kpi["mass_total_kg"] = fs["mass_pack_kg"] + kpi["cooling_mass_kg"]
+    energy = energy_balance(s, fs, kpi["fan_energy_wh"])
+    derived = derived_series(sim.series, th, cell, N, ta, cell.v("t_charge_max_c"))
     return {
         "preset": {"key": preset, **{k: v for k, v in pr.items() if k != "builder"}, "ambient_c": ta},
         "design": {"cell": cell.key, "cell_name": cell.name, "chemistry": cell.chemistry, "series": series,
@@ -219,8 +212,52 @@ def run_mission(cell_key: str, series: int, parallel: int, preset: str, *, cooli
         "layout": lay,
         "checks": checks,
         "charge": charge,
+        "energy": energy,
+        "derived": derived,
         "compute_ms": (time.perf_counter() - t_start) * 1000.0,
     }
+
+
+def energy_balance(s: dict, fs: dict, fan_wh: float = 0.0) -> dict:
+    """Derived from the engine's own integrated totals (no new physics). Wh."""
+    j = 1 / 3600.0
+    gen = (s["heat_ohmic_j"] + s["heat_polarization_j"] + s["heat_reversible_j"]) * j
+    out_amb = (s["heat_to_ambient_conv_j"] + s["heat_to_ambient_rad_j"]) * j
+    return {
+        "usable_wh": fs["energy_usable_wh"],
+        "chemical_wh": s["energy_ocv_wh"],
+        "delivered_wh": s["energy_terminal_wh"],
+        "ohmic_loss_wh": s["heat_ohmic_j"] * j,
+        "polarization_loss_wh": s["heat_polarization_j"] * j,
+        "electrical_loss_wh": s["round_trip_loss_j"] * j,
+        "reversible_heat_wh": s["heat_reversible_j"] * j,
+        "heat_generated_wh": gen,
+        "heat_to_ambient_wh": out_amb,
+        "heat_stored_wh": gen - out_amb,
+        "fan_wh": fan_wh,
+        "basis": "engine totals: OCV energy drawn = delivered at terminals + I2R (ohmic + polarization) losses; "
+                 "heat generated (incl. reversible/entropic) = heat to ambient + heat stored in the cells",
+    }
+
+
+def derived_series(series: dict, th: ThermalConfig, cell: Cell, n_cells: int, ambient_c: float, t_charge_max: float) -> dict:
+    """Per-sample heat removal (from the engine's own cooling model) and time above the charge limit."""
+    T, t = series["t_cell_c"], series["t_s"]
+    if th.mode == "cell_h":
+        k = th.h_w_m2k * n_cells * cell.surface_area_m2  # W/K, same h*A the simulator uses
+    else:
+        k = 1.0 / th.rth_k_per_w
+    q = [k * (x - ambient_c) for x in T]
+    above_s, first = 0.0, None
+    for i in range(1, len(t)):
+        if T[i] > t_charge_max:
+            above_s += t[i] - t[i - 1]
+            if first is None:
+                first = t[i]
+    return {"q_removed_w": q, "removal_w_per_k": k, "minutes_above_charge_limit": above_s / 60.0,
+            "first_above_charge_limit_s": first, "t_charge_max_c": t_charge_max,
+            "basis": "q_removed = h*A*(T_cell - T_ambient) with the cooling preset's h and the cells' surface area "
+                     "(pack R_th presets: (T_cell - T_ambient)/R_th)"}
 
 
 def _cost(cell_key: str, cooling: str, n_cells: int, cost: Optional[dict]) -> dict:

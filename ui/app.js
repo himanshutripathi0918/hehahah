@@ -19,24 +19,15 @@
     T_MAX_CHARGE: ["safety", "Cell above the charge temperature limit"],
     T_MIN_CHARGE: ["safety", "Cell below the charge temperature limit"],
   };
-  const PRESET_DEFAULTS = {
-    e2w_discharge: { cell: "INR21700-50E", series: 13, parallel: 9, cooling: "sealed_plate" },  // selected design: Option C
-    solar_storage: { cell: "IFR26650-33A", series: 15, parallel: 13, cooling: "passive" },
-  };
   const FAIL_SHORT = { CHARGE_STANDARD_0P5C: "0.5C charge stopped (T > 45 °C)", SIM_SAFETY_STOP: "safety stop in mission",
     SIM_PEAK_TEMPERATURE: "peak temperature" };
-  // Descriptive design names shown everywhere; the letter is a small tag next to the name.
-  const DESIGN_NAMES = {
-    baseline: { name: "Passive sealed", tag: "Baseline", short: "Passive" },
-    option_a: { name: "Open forced air", tag: "A", short: "Forced air" },
-    option_b: { name: "LFP passive", tag: "B", short: "LFP" },
-    option_c: { name: "Sealed + Al plate", tag: "C", short: "Al plate" },
-  };
-  const dn = k => DESIGN_NAMES[k] || { name: k, tag: "", short: k };
+  // Design names, tags, the default design per scenario and the recommended design come from the backend
+  // (GET /designs, GET /presets): volttwin/designs.py and volttwin/presets.py are the single source.
+  const dn = k => (S.designs && S.designs.designs[k]) || { name: k, tag: "", short: k };
+  const DESIGN_NAMES = new Proxy({}, { get: (_, k) => S.designs && S.designs.designs[k] });
   const nameTag = k => `${esc(dn(k).name)} <span class="tag">${esc(dn(k).tag)}</span>`;
   const configOf = d => (d.label || "").split(":").slice(1).join(":").trim().split(",")[0];  // e.g. "13S9P NMC 50E"
-  const RECOMMENDED = { e2w: "option_c" };  // other missions: option_b (LFP)
-  const recoKey = mission => RECOMMENDED[mission] || "option_b";
+  const recoKey = mission => (S.designs && S.designs.recommended[mission]) || Object.keys(S.designs.designs)[0];
   const BASIS_CLS = { datasheet: "datasheet", physics: "derived", ais156_advisory: "vendor", project_rule: "assumed" };
   const WEIGHT_LABELS = { wh_per_kg: "Delivered Wh/kg", thermal_margin: "Thermal margin", life_years: "Life (years)",
     cost_per_kwh: "Cost per kWh", served_fraction: "Load served" };
@@ -110,7 +101,7 @@
     if (prev && S.preset) S.chosen[S.preset] = prev;
     S.preset = p;
     document.querySelectorAll(".seg").forEach(b => b.classList.toggle("active", b.dataset.preset === p));
-    const d = PRESET_DEFAULTS[p], keep = S.chosen[p];
+    const d = S.designs.designs[S.presets[p].default_design], keep = S.chosen[p];
     if (keep) {
       DESIGN_FIELDS.forEach(id => { $(id).value = keep[id]; });
       $("auto-note").hidden = true;

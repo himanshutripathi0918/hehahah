@@ -268,7 +268,8 @@ def presets():
 
 @app.get("/designs")
 def designs():
-    return {"designs": DESIGNS, "cost_defaults": COST_DEFAULTS, "weights": DEFAULT_WEIGHTS,
+    from .designs import RECOMMENDED
+    return {"designs": DESIGNS, "recommended": RECOMMENDED, "cost_defaults": COST_DEFAULTS, "weights": DEFAULT_WEIGHTS,
             "cooling_mass_kg": COOLING_MASS_KG}
 
 
@@ -335,6 +336,39 @@ def sensitivity_solar():
 def requirements_map():
     from .requirements import REQUIREMENTS, ROUND1_PROMISES
     return {"case_brief": REQUIREMENTS, "round1_promises": ROUND1_PROMISES}
+
+
+# ----------------------------------------------------------------------------- Demo Lab
+class DemoIn(BaseModel):
+    case_id: str = "featured"
+    design_ids: Optional[List[str]] = None
+    ambient_c: Optional[float] = Field(None, ge=-20, le=60)
+    dcir_mohm: Optional[float] = Field(None, ge=5, le=200)
+    stream: bool = False
+
+
+@app.get("/cases")
+def demo_cases():
+    from .cases import list_cases
+    return list_cases()
+
+
+@app.get("/cost-assumptions")
+def cost_assumptions():
+    from .demo import bom_config
+    return bom_config()
+
+
+@app.post("/demo/run")
+def demo_run(body: DemoIn):
+    """Run a Demo Lab case: the designs run in parallel via run_mission. stream=true returns NDJSON progress lines."""
+    from .demo import _prepare, run_case, run_case_stream
+    if body.stream:
+        _run(_prepare, body.case_id, body.design_ids, body.ambient_c, body.dcir_mohm)  # validate before streaming
+        from fastapi.responses import StreamingResponse
+        return StreamingResponse(run_case_stream(body.case_id, body.design_ids, body.ambient_c, body.dcir_mohm),
+                                 media_type="application/x-ndjson")
+    return _run(run_case, body.case_id, body.design_ids, body.ambient_c, body.dcir_mohm)
 
 
 UI_DIR = pathlib.Path(__file__).resolve().parent.parent / "ui"
