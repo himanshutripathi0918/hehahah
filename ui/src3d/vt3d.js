@@ -8,15 +8,18 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const RAMP = [[0, 0x2b6cb0], [0.3, 0x14b8a6], [0.55, 0xeab308], [0.75, 0xf97316], [1, 0xef4444]].map(([u, c]) => [u, new THREE.Color(c)]);
+// Same stops as the CSS legend gradient (styles.css .ramp). CSS interpolates in sRGB, so we do too.
+export const RAMP_STOPS = [[0, '#2b6cb0'], [0.3, '#14b8a6'], [0.55, '#eab308'], [0.75, '#f97316'], [1, '#ef4444']];
+const RAMP = RAMP_STOPS.map(([u, h]) => [u, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)]);
+const EMISSIVE = 0.62;  // share of each cell's colour that does not depend on lighting (tuned so lit faces match the legend)
 const PLAY_SECONDS = 17;  // a whole run plays in about 17 s at 1x
 
+// legend colour for u in 0..1, set as sRGB (three converts to linear internally; output is sRGB again)
 function rampColor(u, out) {
   u = Math.max(0, Math.min(1, u));
-  for (let k = 1; k < RAMP.length; k++) if (u <= RAMP[k][0]) {
-    const a = RAMP[k - 1], b = RAMP[k]; return out.copy(a[1]).lerp(b[1], (u - a[0]) / (b[0] - a[0]));
-  }
-  return out.copy(RAMP[RAMP.length - 1][1]);
+  let k = 1; while (k < RAMP.length - 1 && u > RAMP[k][0]) k++;
+  const a = RAMP[k - 1], b = RAMP[k], f = (u - a[0]) / (b[0] - a[0]);
+  return out.setRGB(...a[1].map((v, i) => v + (b[1][i] - v) * f), THREE.SRGBColorSpace);
 }
 
 const HTML = `
@@ -50,9 +53,10 @@ class Viewer {
     this.root = root; root.classList.add('vt3d'); root.innerHTML = HTML;
     const q = s => root.querySelector(s); this.q = q;
     this.stage = q('.v3-stage');
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });  // canvas stays readable for screenshots and colour checks
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.NoToneMapping;  // keep cell colours equal to the legend ramp
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.stage.appendChild(this.renderer.domElement);
     this.labels = new CSS2DRenderer(); this.labels.domElement.className = 'v3-labels'; this.stage.appendChild(this.labels.domElement);
     const scene = this.scene = new THREE.Scene();
@@ -60,9 +64,9 @@ class Viewer {
     this.cam = new THREE.PerspectiveCamera(34, 2, 1, 9000);
     this.ctl = new OrbitControls(this.cam, this.labels.domElement);
     Object.assign(this.ctl, { enableDamping: true, maxPolarAngle: Math.PI * 0.49, minDistance: 250, maxDistance: 6000, autoRotateSpeed: 0.6 });
-    scene.add(new THREE.HemisphereLight(0xbcd7ff, 0x0b1626, 1.2));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4250, 1.0));  // neutral (untinted) light keeps cell hues true
     const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(300, 600, 400); scene.add(key);
-    const rim = new THREE.DirectionalLight(0x4d9be0, 1.5); rim.position.set(-500, 200, -400); scene.add(rim);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(-500, 200, -400); scene.add(rim);
     const grid = new THREE.GridHelper(4000, 80, 0x1d3550, 0x10233a); grid.position.y = -32; scene.add(grid);
     this.mats = {
       cap: new THREE.MeshStandardMaterial({ color: 0xcfd6dd, metalness: 0.9, roughness: 0.3 }),
@@ -219,9 +223,46 @@ class Viewer {
     const r = this.stage.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
     this.renderer.setSize(r.width, r.height); this.labels.setSize(r.width, r.height);
     this.cam.aspect = r.width / r.height; this.cam.updateProjectionMatrix();
-    const k = Math.max(1, 1.6 / this.cam.aspect) * (this.span || 1);
-    this.P1 = new THREE.Vector3(0, 480 * k, 840 * k); this.P0 = new THREE.Vector3(0, 1500 * k, 1900 * k);
+    this.fit();
     if (this.intro >= 1 && !this.userMoved) this.cam.position.copy(this.P1);
+  }
+
+  // Overlay boxes (cards, control bar) in stage pixels.
+  overlayRects() {
+    const sr = this.stage.getBoundingClientRect();
+    return [...this.root.querySelectorAll('.v3-hud, .v3-bar, .v3-delta')].filter(e => e.offsetParent !== null).map(e => {
+      const r = e.getBoundingClientRect(); return { x0: r.left - sr.left, y0: r.top - sr.top, x1: r.right - sr.left, y1: r.bottom - sr.top, cls: e.className };
+    });
+  }
+  // Screen points of every cell (top rim and bottom front), for the overlap check and camera fit.
+  cellScreenPoints(camPos) {
+    const sr = this.stage.getBoundingClientRect(), cam = this.cam, saved = cam.position.clone();
+    if (camPos) { cam.position.copy(camPos); cam.lookAt(this.ctl.target); cam.updateMatrixWorld(); }
+    const pts = [], v = new THREE.Vector3();
+    for (const m of this.mods) {
+      m.root.updateMatrixWorld();
+      for (const c of m.cells) {
+        const r = c.geometry.parameters.radiusTop, h = c.geometry.parameters.height / 2;
+        for (const [dx, dy, dz] of [[0, h, 0], [r, h, 0], [-r, h, 0], [0, h, r], [0, h, -r], [0, -h, r]]) {
+          v.set(dx, dy, dz).applyMatrix4(c.matrixWorld).project(cam);
+          pts.push([(v.x + 1) / 2 * sr.width, (1 - v.y) / 2 * sr.height]);
+        }
+      }
+    }
+    if (camPos) { cam.position.copy(saved); cam.lookAt(this.ctl.target); cam.updateMatrixWorld(); }
+    return pts;
+  }
+  hiddenCells(camPos) {
+    const rects = this.overlayRects(), sr = this.stage.getBoundingClientRect();
+    return this.cellScreenPoints(camPos).filter(([x, y]) => x < 0 || y < 0 || x > sr.width || y > sr.height ||
+      rects.some(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)).length;
+  }
+  // Default camera: the closest view (same direction) where no cell is under a card, the bar or off screen.
+  fit() {
+    const base = Math.max(1, 1.6 / this.cam.aspect) * (this.span || 1);
+    let k = base;
+    if (this.mods.length) for (let i = 0; i < 40 && this.hiddenCells(new THREE.Vector3(0, 480 * k, 840 * k)) > 0; i++) k *= 1.05;
+    this.P1 = new THREE.Vector3(0, 480 * k, 840 * k); this.P0 = new THREE.Vector3(0, 1500 * k, 1900 * k);
   }
 
   applyExplode() {
@@ -260,22 +301,22 @@ class Viewer {
         const t = m.amb + (c.userData.tEnd - m.amb) * frac; c.userData.t = t;
         rampColor((t - m.tmin) / 15, this.tmpC); c.material.color.copy(this.tmpC);
         // glow stays in the legend colour: brighter, never whiter
-        c.material.emissive.copy(this.tmpC); c.material.emissiveIntensity = 0.22;
+        c.material.emissive.copy(this.tmpC); c.material.emissiveIntensity = EMISSIVE;
         if (t > hotT) { hotT = t; hot = c; }
       }
-      const pulse = 0.55 + 0.45 * Math.sin(this.clock * 4);
-      if (hotT > m.tChg) hot.material.emissiveIntensity = 0.22 + 0.25 * pulse;
+      const pulse = this.playing ? 0.55 + 0.45 * Math.sin(this.clock * 4) : 0.55;  // frozen when paused or seeked
+      if (hotT > m.tChg && this.playing) hot.material.emissiveIntensity = EMISSIVE + 0.2 * pulse;  // pulse only while playing (paused frames are deterministic)
       m.ths.forEach(o => { o.material.emissiveIntensity = 0.4 + 1.2 * pulse; o.scale.setScalar(1 + 0.25 * pulse); });
       const qh = Math.max(0, Math.min(1, (tl - m.amb) / 8));
       m.pts.material.opacity = 0.12 + 0.6 * qh;
       for (let k = 0; k < m.seeds.length; k++) {
-        const sd = m.seeds[k]; sd[2] = (sd[2] + dt * (m.plate ? 0.5 : 0.12)) % 1;
+        const sd = m.seeds[k]; if (this.playing) sd[2] = (sd[2] + dt * (m.plate ? 0.5 : 0.12)) % 1;
         m.pp[k * 3] = sd[0]; m.pp[k * 3 + 1] = m.plate ? (2 - sd[2] * 45 - this.explode * 60 * sd[2]) : (m.CH + 6 + sd[2] * 70); m.pp[k * 3 + 2] = sd[1];
       }
       m.pts.geometry.attributes.position.needsUpdate = true;
       let nb = 0; while (nb < m.events.length && m.events[nb] <= tm) nb++;
-      if (nb && tm - m.events[nb - 1] < Math.max(1.2, this.tmax / 90)) m.lastFlash = this.clock;
-      m.flash.classList.toggle('on', this.clock - m.lastFlash < 0.9);
+      // flash while the playhead is within a short window after a logged event (a function of run time only)
+      m.flash.classList.toggle('on', !!nb && tm < m.stop && tm - m.events[nb - 1] < Math.max(1.2, this.tmax / 90));
       const h = this.q(`[data-side="${m.side}"]`);
       const tEl = h.querySelector('.t'); tEl.textContent = `${tl.toFixed(1)} °C`; tEl.style.color = '#' + rampColor((tl - m.tmin) / 15, this.tmpC).getHexString();
       h.querySelector('.socv').textContent = `${s[2].toFixed(0)} %`;

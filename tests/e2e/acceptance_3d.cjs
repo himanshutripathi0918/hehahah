@@ -84,6 +84,53 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
   });
   check("same temperature gives the same colour on both packs (t = 0)", col.a === col.b, `#${col.a} vs #${col.b}`);
   check("no cell glows white (glow stays in the legend colour)", !col.whiteEmissive);
+  // rendered pixels on the front of a cell match the legend colour (sRGB, no tone mapping)
+  const px = await page.evaluate(async () => {
+    const v = window.VT3D.viewer, gl = v.renderer.getContext(), out = [];
+    for (const t of [0, 30, 75]) {
+      v.seek(t); await new Promise(r => setTimeout(r, 150));
+      for (const m of v.mods) {
+        let best = null, bd = 1e9; const p = { x: 0 };
+        for (const c of m.cells) { const w = c.getWorldPosition(c.position.clone().set(0, 0, 0)); const d = w.distanceTo(v.cam.position); if (d < bd) { bd = d; best = c; } }
+        const w = best.getWorldPosition(best.position.clone().set(0, 0, 0)), dir = v.cam.position.clone().sub(w); dir.y = 0;
+        w.add(dir.normalize().multiplyScalar(best.geometry.parameters.radiusTop * 0.9));
+        const s = w.project(v.cam), buf = new Uint8Array(4);
+        gl.readPixels(Math.round((s.x + 1) / 2 * gl.drawingBufferWidth), Math.round((s.y + 1) / 2 * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        const hex = best.material.color.getHexString(), L = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+        out.push({ t, side: m.side, legend: L, rendered: [...buf.slice(0, 3)], d: Math.max(...L.map((x, i) => Math.abs(x - buf[i]))) });
+      }
+    }
+    return out;
+  });
+  const worst = px.reduce((a, b) => (b.d > a.d ? b : a));
+  check("rendered cell colour matches the legend colour (max channel error ≤ 25 of 255)", worst.d <= 25,
+    `worst ${worst.d} at ${worst.t} min (${worst.side}): legend rgb(${worst.legend}) vs rendered rgb(${worst.rendered})`);
+
+  // no cell hidden under a card, the control bar or the headline, at several widths and in full screen
+  const hidden = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 400)); return window.VT3D.viewer.hiddenCells(); });
+  for (const w of [1440, 1280, 1084]) {
+    await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(500);
+    await page.evaluate(() => { const v = window.VT3D.viewer; v.userMoved = false; v.resize(); v.seek(30); });
+    check(`no cells hidden by cards or controls at ${w} px`, (await hidden()) === 0);
+    if (shots) await page.locator("#v3d").screenshot({ path: path.join(shots, `3d_width_${w}.png`) });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.click("#v3d .v3-full");
+  await page.waitForTimeout(800);
+  const fs = await page.evaluate(() => !!document.fullscreenElement);
+  await page.evaluate(() => { const v = window.VT3D.viewer; v.userMoved = false; v.resize(); v.seek(30); });
+  check("no cells hidden in full screen", fs && (await hidden()) === 0, fs ? "" : "full screen not entered");
+  if (shots && fs) await page.screenshot({ path: path.join(shots, "3d_fullscreen.png") });
+  if (fs) { await page.evaluate(() => document.exitFullscreen()); await page.waitForTimeout(500); }
+
+  // paused frames are deterministic: two captures of the same paused frame are identical
+  const same = await page.evaluate(async () => {
+    const v = window.VT3D.viewer; v.seek(80); await new Promise(r => setTimeout(r, 300));
+    const a = v.renderer.domElement.toDataURL(); await new Promise(r => setTimeout(r, 700));
+    return a === v.renderer.domElement.toDataURL();
+  });
+  check("paused or seeked frames do not animate (pulse and particles frozen)", same);
+
   if (shots) for (const t of [0, 15, 30, 45, 75, tmax]) { await at(t); await page.locator("#v3d").screenshot({ path: path.join(shots, `3d_t${Math.round(t)}.png`) }); }
 
   // 4. the current design never changes without user action
@@ -97,7 +144,7 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
   await page.click("#preset-solar");
   await page.waitForFunction(() => window.VoltTwin.state.lastRun.preset.key === "solar_storage", null, { timeout: 20000 });
   const note = await page.locator("#auto-note").innerText();
-  check("first visit to a scenario shows the auto-select note with a way back", note.includes("Auto-selected") && note.includes("instead"), note.replace(/\s+/g, " ").slice(0, 120));
+  check("first visit to a scenario shows the auto-select note with a way back", note.includes("Auto-selected") && /Switch to /.test(note), note.replace(/\s+/g, " ").slice(0, 120));
   await page.click("#preset-e2w");
   await page.waitForFunction(() => window.VoltTwin.state.lastRun.preset.key === "e2w_discharge", null, { timeout: 20000 });
   check("returning to a scenario restores the design the user had there", (await designNow()) === "option_a");

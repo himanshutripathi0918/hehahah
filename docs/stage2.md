@@ -20,8 +20,8 @@ engine's API.
 
 | Mission | Baseline | Option A open air | Option B LFP | Option C sealed plate | Recommendation |
 |---|---|---|---|---|---|
-| Two-wheeler | passes, 46.8 °C peak, regen blocked 31× when the cell is above 45 °C | **rejected**: open air vs IPX7 | **rejected**: 17.16 kg cells alone | passes, 40.1 °C, no blocked regen | **Option C** |
-| Solar day | passes | passes (6 W fan counted) | passes, 8.5 years, ₹11/kWh | passes | **Option B (LFP)** |
+| Two-wheeler | passes, <!--n:b_peak_c-->46.8<!--/n--> °C peak, regen blocked <!--n:b_regen_blocked-->25<!--/n-->× when the cell is above 45 °C | **rejected**: open air vs IPX7 | **rejected**: 17.16 kg cells alone | passes, <!--n:c_peak_c-->40.1<!--/n--> °C, no blocked regen | **Option C** |
+| Solar day | passes | passes (6 W fan counted) | passes, <!--n:lfp_years-->7.5<!--/n--> years, ₹<!--n:lfp_inr_kwh-->11<!--/n-->/kWh | passes | **Option B (LFP)** |
 
 The two missions recommend different designs. This matches the blueprint's "no single chemistry
 winner" argument, and the platform now shows it from its own runs.

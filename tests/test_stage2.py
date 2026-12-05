@@ -187,11 +187,14 @@ def _free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-def test_browser_e2e_both_presets():
+@pytest.fixture(scope="module")
+def ui_server():
+    """Launch the app once for the browser suites. Skips when node + playwright are not available."""
+    if shutil.which("node") is None:
+        pytest.skip("node not installed")
     probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True)
     if probe.returncode != 0:
-        pytest.skip("node playwright not available")
+        pytest.skip("node playwright not available (set NODE_PATH to the folder that holds playwright)")
     port = _free_port()
     srv = subprocess.Popen([sys.executable, str(ROOT / "launch.py"), "--no-browser", "--port", str(port)],
                            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -201,10 +204,22 @@ def test_browser_e2e_both_presets():
                 socket.create_connection(("127.0.0.1", port), timeout=0.2).close(); break
             except OSError:
                 time.sleep(0.25)
-        shots = os.environ.get("VOLTTWIN_SHOTS")
-        args = ["node", str(ROOT / "tests/e2e/ui_e2e.cjs"), f"http://127.0.0.1:{port}"] + ([shots] if shots else [])
-        res = subprocess.run(args, capture_output=True, text=True, timeout=240)
-        print(res.stdout)
-        assert res.returncode == 0, res.stdout + res.stderr
+        yield f"http://127.0.0.1:{port}"
     finally:
         srv.terminate(); srv.wait(timeout=10)
+
+
+def _node(script, url, timeout):
+    shots = os.environ.get("VOLTTWIN_SHOTS")
+    res = subprocess.run(["node", str(ROOT / script), url] + ([shots] if shots else []), capture_output=True, text=True, timeout=timeout)
+    print(res.stdout)
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_browser_e2e_both_presets(ui_server):
+    _node("tests/e2e/ui_e2e.cjs", ui_server, 240)
+
+
+def test_browser_acceptance_3d(ui_server):
+    """3D playback and design-selection acceptance checks (headline, badges, colours, overlap, determinism)."""
+    _node("tests/e2e/acceptance_3d.cjs", ui_server, 600)

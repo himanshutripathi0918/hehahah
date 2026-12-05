@@ -31,8 +31,10 @@ python3 -m pip install --no-index --find-links wheels -r requirements.txt
 
 ```bash
 python3 -m pip install -r requirements-dev.txt
-python3 -m pytest                                 # full suite, incl. the browser E2E if node + playwright exist
-node tests/e2e/ui_e2e.cjs http://127.0.0.1:8000   # browser E2E on its own (both missions, 41 checks)
+python3 -m pytest                                 # full suite, incl. browser E2E + 3D acceptance if node + playwright exist
+python3 scripts/gen_doc_numbers.py                # refresh the engine numbers quoted in docs/ (tests fail if they drift)
+node tests/e2e/ui_e2e.cjs http://127.0.0.1:8000   # browser E2E on its own (both missions)
+node tests/e2e/acceptance_3d.cjs http://127.0.0.1:8000  # 3D playback acceptance checks
 python3 scripts/run_presets.py                    # both missions + comparisons -> outputs/
 python3 scripts/run_sensitivity.py                # robustness studies -> outputs/, docs/sensitivity.md
 python3 scripts/run_demo.py                       # Stage 1 evidence -> outputs/

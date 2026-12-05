@@ -110,7 +110,7 @@
       const back = prev && designLabelOf(prev) !== name ? prev : null;
       $("auto-note").hidden = false;
       $("auto-note").innerHTML = `<b>Auto-selected ${esc(name)}</b>: the recommended design for this scenario (ranking in 2 · Why this design). Pick any other design above.`
-        + (back ? ` <button type="button" class="linkbtn" id="auto-back">Use ${esc(designLabelOf(back))} instead</button>` : "");
+        + (back ? ` <button type="button" class="linkbtn" id="auto-back">Switch to ${esc(designLabelOf(back))}</button>` : "");
       if (back) $("auto-back").addEventListener("click", async () => {
         DESIGN_FIELDS.forEach(id => { $(id).value = back[id]; }); $("auto-note").hidden = true;
         S.sensors = null; syncDesignSelect(); renderCellParams(); refreshSizing(); await runMission();

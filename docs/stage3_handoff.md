@@ -17,18 +17,18 @@ Reviewed against the Case Study 2 brief and the Round 1 deck (full map: `docs/re
 
 Full tables: `docs/sensitivity.md`; raw rows: `outputs/sensitivity_*.json/.csv`.
 
-**Two-wheeler, sealed Option C** (96 cases: ambient 35/40/45 °C × DCIR 20/25/31/37.5 mΩ × plate h_eff 10/15/20/30 W/m²K × entropic term on/off)
+**Two-wheeler, sealed Option C** (<!--n:e2w_cases-->96<!--/n--> cases: ambient 35/40/45 °C × DCIR 20/25/31/37.5 mΩ × plate h_eff 10/15/20/30 W/m²K × entropic term on/off)
 
-- Feasible in **80 of 96**. All 16 failures are at **45 °C ambient with the entropic term off**: the 0.5C charge cannot finish below the 45 °C charge limit. The baseline fails in the same 16 conditions, so this is a limit of charging any sealed 50E pack in 45 °C air, not a reason to go back to the baseline.
-- **Ranking reversals:** the baseline outscores Option C in 4 cases, all with weak plate cooling (h_eff 10 W/m²K), entropic term off, DCIR 20–25 mΩ, at 35–40 °C. A plate that only achieves passive-level h gives no benefit for its 0.9 kg.
-- **Design limits:** at 45 °C regen is blocked for almost the whole trip in all 32 cases (the cell starts at the 45 °C charge limit). 1C fast charge stops on temperature in 44 of 96 cases (3 at 35 °C, 13 at 40 °C, 28 at 45 °C). Hotspot estimate: 41.1 °C nominal at 35 °C ambient, 58.3 °C worst case (45 °C, 37.5 mΩ, h 10), still below the 60 °C discharge limit.
+- Feasible in **<!--n:e2w_feasible-->80<!--/n--> of <!--n:e2w_cases-->96<!--/n-->**. All <!--n:e2w_infeasible-->16<!--/n--> failures are at **45 °C ambient with the entropic term off**: the 0.5C charge cannot finish below the 45 °C charge limit. The baseline fails in the same <!--n:e2w_infeasible-->16<!--/n--> conditions, so this is a limit of charging any sealed 50E pack in 45 °C air, not a reason to go back to the baseline.
+- **Ranking reversals:** the baseline outscores Option C in <!--n:e2w_baseline_wins-->5 cases, all with weak plate cooling (h_eff 10 W/m²K), entropic term off, DCIR 20–31 mΩ, at 35–40 °C<!--/n-->. A plate that only achieves passive-level h gives no benefit for its 0.9 kg.
+- **Design limits:** at 45 °C regen is blocked for almost the whole trip in all 32 cases (the cell starts at the 45 °C charge limit). 1C fast charge stops on temperature in <!--n:e2w_fast_fail-->44 of 96 cases (3 at 35 °C, 13 at 40 °C, 28 at 45 °C)<!--/n-->. Hotspot estimate: <!--n:e2w_hotspot_nominal_c-->41.1<!--/n--> °C nominal at 35 °C ambient, <!--n:e2w_hotspot_worst-->58.4 °C worst case (45 °C, 37.5 mΩ, h 10)<!--/n-->, still below the 60 °C discharge limit.
 
-**Solar, LFP Option B** (288 cases: ambient 30/40 °C × NMC life ×0.5–4 × LFP life ×0.5–1 × LFP price ₹200–450 × NMC price ₹250–450)
+**Solar, LFP Option B** (<!--n:solar_cases-->288<!--/n--> cases: ambient 30/40 °C × NMC life ×0.5–4 × LFP life ×0.5–1 × LFP price ₹200–450 × NMC price ₹250–450)
 
-- LFP wins **204 of 288**; option A 46; baseline 38.
+- LFP wins **<!--n:lfp_wins-->217<!--/n--> of <!--n:solar_cases-->288<!--/n-->**; <!--n:solar_other_winners-->option A 38; baseline 33<!--/n-->.
 - **No reversal while NMC life is at or below the illustrative model.** Price changes alone never flip it.
-- Reversals need NMC life ≥ 2× the model: at ×2 LFP wins 7, 22, 24 of 24 (LFP life ×0.5, ×0.75, ×1); at ×4 it wins 0, 0, 7 of 24.
-- The illustrative NMC model gives only ~550 EFC (1.9 years) in this duty, which is pessimistic for a 50E at moderate DoD, so a 2× longer NMC life is plausible. **The solar recommendation is robust to price but not to the NMC ageing assumption.** That is the first ageing data to obtain.
+- Reversals need NMC life ≥ 2× the model: at ×2 LFP wins <!--n:lfp_wins_at_nmc_x2-->12, 23, 24 of 24<!--/n--> (LFP life ×0.5, ×0.75, ×1); at ×4 it wins <!--n:lfp_wins_at_nmc_x4-->0, 2, 12 of 24<!--/n-->.
+- The illustrative NMC model gives only ~<!--n:nmc_efc-->520<!--/n--> EFC (<!--n:nmc_years-->1.6<!--/n--> years) in this duty, which is pessimistic for a 50E at moderate DoD, so a 2× longer NMC life is plausible. **The solar recommendation is robust to price but not to the NMC ageing assumption.** That is the first ageing data to obtain.
 
 ## 3. Verification performed (Linux only)
 
