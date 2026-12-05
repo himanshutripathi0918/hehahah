@@ -43,6 +43,9 @@
   <aside class="side">
     <section class="card">
       <h2>Configure pack</h2>
+      <label>Design
+        <select id="design"></select>
+      </label>
       <label>Cell
         <select id="cell"></select>
       </label>
@@ -50,48 +53,62 @@
         <label>Series (S)<input id="series" type="number" min="1" max="40" value="13"></label>
         <label>Parallel (P)<input id="parallel" type="number" min="1" max="40" value="9"></label>
       </div>
+      <label>Cooling
+        <select id="cooling"></select>
+      </label>
+      <details class="adv" id="adv">
+      <summary>Advanced inputs <span class="muted small">(layout, gap, ambient, DCIR, protection)</span></summary>
       <div class="row2">
         <label>Layout
           <select id="layout"><option value="staggered">Staggered 60°</option><option value="inline">Inline</option></select>
         </label>
         <label>Cell gap (mm)<input id="gap" type="number" min="0" max="20" step="0.5" value="2"></label>
       </div>
-      <label>Cooling
-        <select id="cooling"></select>
-      </label>
       <div class="row2">
         <label>Ambient (°C)<input id="ambient" type="number" min="-40" max="70" step="1" placeholder="preset"></label>
         <label title="Leave blank to use the library R0+R1. A value here is split 60/40 into R0/R1 and tagged assumed.">Cell DCIR (mΩ)<input id="dcir" type="number" min="1" max="200" step="0.5" placeholder="library"></label>
       </div>
       <label class="check"><input id="app" type="checkbox"> Active parallel-circuit protection fitted</label>
+      </details>
       <button id="run" class="primary">Run mission</button>
       <p class="hint" id="preset-desc"></p>
     </section>
 
     <section class="card">
-      <h2>Pack sizing <span class="muted small">(live)</span></h2>
+      <div class="btnrow between"><h2>Pack sizing <span class="muted small">(live)</span></h2>
+        <label class="check small" title="Show where each number comes from: datasheet, vendor, derived or assumed"><input id="show-tags" type="checkbox"> data source</label></div>
       <dl class="kv" id="sizing"></dl>
     </section>
   </aside>
 
   <main class="main">
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="sim" id="tab-sim">Simulation</button>
-      <button class="tab" data-tab="layout" id="tab-layout">Layout &amp; sensors</button>
-      <button class="tab" data-tab="compare" id="tab-compare">Compare designs</button>
-      <button class="tab" data-tab="assume" id="tab-assume">Assumptions &amp; reconciliation</button>
-      <button class="tab" data-tab="reqs" id="tab-reqs">Brief &amp; evidence</button>
+      <button class="tab active" data-tab="sim" id="tab-sim">1 · Result</button>
+      <button class="tab" data-tab="compare" id="tab-compare">2 · Why this design</button>
+      <button class="tab" data-tab="layout" id="tab-layout">3 · Sensors &amp; heat map</button>
+      <button class="tab" data-tab="reqs" id="tab-reqs">4 · Brief &amp; evidence</button>
+      <button class="tab" data-tab="assume" id="tab-assume">5 · Assumptions</button>
     </nav>
 
     <!-- SIMULATION -->
     <section class="panel active" id="panel-sim">
-      <div class="statusbar" id="statusbar"><span class="muted">Run a mission to see results.</span></div>
+      <div class="verdict" id="verdict"><span class="muted">Running the mission…</span></div>
+      <div class="kpis" id="kpis"></div>
       <div class="charts">
-        <figure class="chart"><figcaption>Pack voltage (V)</figcaption><canvas id="c-v"></canvas></figure>
-        <figure class="chart"><figcaption>Pack current (A) · + discharge / − charge</figcaption><canvas id="c-i"></canvas></figure>
+        <figure class="chart"><figcaption>Cell temperature vs limits (°C, lumped)</figcaption><canvas id="c-t"></canvas></figure>
         <figure class="chart"><figcaption>State of charge (%)</figcaption><canvas id="c-soc"></canvas></figure>
-        <figure class="chart"><figcaption>Cell temperature, lumped (°C)</figcaption><canvas id="c-t"></canvas></figure>
       </div>
+      <details class="more card" id="vi-detail">
+        <summary>Voltage and current detail</summary>
+        <div class="charts">
+          <figure class="chart"><figcaption>Pack voltage (V)</figcaption><canvas id="c-v"></canvas></figure>
+          <figure class="chart"><figcaption>Pack current (A) · + discharge / − charge</figcaption><canvas id="c-i"></canvas></figure>
+        </div>
+      </details>
+      <details class="more card" id="more-stats">
+        <summary>All run numbers</summary>
+        <div class="statusbar" id="statusbar"></div>
+      </details>
       <div class="grid2">
         <section class="card">
           <h3>Constraint checks</h3>

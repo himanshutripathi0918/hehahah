@@ -213,3 +213,32 @@ label.inline select { width: auto; }
 .mtx-wrap { display: grid; grid-template-columns: 1fr; gap: 1rem; }
 .mtx td { font-size: .78rem; }
 @media (max-width: 900px) { .mtx-wrap { grid-template-columns: 1fr; } }
+
+/* Option A reading path: verdict line, headline numbers, folded detail */
+.verdict { display: flex; gap: 1rem; align-items: center; background: var(--panel); border: 1px solid var(--line);
+  border-left: 5px solid var(--ok); border-radius: var(--radius); padding: .85rem 1rem; margin-bottom: 1rem; }
+.verdict.warn { border-left-color: var(--warn); }
+.verdict.fail { border-left-color: var(--fail); }
+.verdict .vbadge { flex: none; font-size: .9rem; padding: .3rem .75rem; }
+.verdict .vhead { font-size: 1.05rem; font-weight: 700; margin: 0 0 .15rem; }
+.verdict .vsub { font-size: .82rem; color: var(--muted); margin: 0; }
+.verdict .codes { font-size: .72rem; color: var(--muted); margin-top: .3rem; }
+.verdict .codes .chip { font-size: .68rem; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; }
+.kpi b { display: block; font-size: 1.6rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi .kl { display: block; font-size: .8rem; color: var(--ink); }
+.kpi .lim { display: block; font-size: .76rem; color: var(--muted); margin-top: .2rem; }
+.kpi .lim.ok { color: var(--ok); } .kpi .lim.warn { color: var(--warn); } .kpi .lim.fail { color: var(--fail); }
+details.more { margin-bottom: 1rem; padding: .6rem 1rem; }
+details.more > summary, details.adv > summary { cursor: pointer; font-weight: 600; color: var(--accent); font-size: .85rem; }
+details.more[open] > summary { margin-bottom: .75rem; }
+details.more .statusbar { margin: 0; border: 0; padding: 0; }
+details.more .charts { margin-bottom: 0; }
+details.adv { margin: .2rem 0 .6rem; }
+details.adv > summary { margin-bottom: .5rem; }
+.side .btnrow.between label.check { margin: 0; font-size: .75rem; color: var(--muted); }
+#sizing:not(.tags) .badge { display: none; }
+.bar-legend { grid-column: 1 / -1; display: flex; gap: 1rem; flex-wrap: wrap; font-size: .75rem; color: var(--muted); }
+.bar-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; }
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .verdict { flex-direction: column; align-items: flex-start; } }

@@ -46,6 +46,8 @@ function check(name, cond, detail = "") {
   check("e2w: current goes both ways (discharge pulses and regen)", Math.max(...st1.sim.series.i_pack_a) > 60 && Math.min(...st1.sim.series.i_pack_a) < 0);
   check("e2w: constraint table rendered", (await page.locator("#checks tr[data-check]").count()) > 5);
   check("e2w: checks status shown", !!(await page.getAttribute("#check-status", "data-status")));
+  check("e2w: opens on the selected design (Option C, sealed plate)", st1.design.cooling === "sealed_plate" && (await page.inputValue("#design")) === "option_c");
+  check("e2w: plain-language verdict and 4 headline numbers shown", (await page.locator("#verdict .vhead").innerText()).length > 20 && (await page.locator("#kpis .kpi").count()) === 4);
   await shot("01_e2w_simulation.png");
 
   // layout tab: editable thermistors
@@ -148,6 +150,7 @@ function check(name, cond, detail = "") {
   await page.click("#tab-sim");
   await page.click("#preset-e2w");
   await page.waitForFunction(() => window.VoltTwin.state.lastRun.preset.key === "e2w_discharge", null, { timeout: 20000 });
+  await page.evaluate(() => { document.getElementById("adv").open = true; });  // DCIR sits under Advanced inputs
   await page.fill("#dcir", "31");
   await page.waitForTimeout(700);
   const sizingTxt = await page.locator("#sizing").innerText();

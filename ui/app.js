@@ -20,11 +20,13 @@
     T_MIN_CHARGE: ["safety", "Cell below the charge temperature limit"],
   };
   const PRESET_DEFAULTS = {
-    e2w_discharge: { cell: "INR21700-50E", series: 13, parallel: 9, cooling: "passive" },
+    e2w_discharge: { cell: "INR21700-50E", series: 13, parallel: 9, cooling: "sealed_plate" },  // selected design: Option C
     solar_storage: { cell: "IFR26650-33A", series: 15, parallel: 13, cooling: "passive" },
   };
   const FAIL_SHORT = { CHARGE_STANDARD_0P5C: "0.5C charge stopped (T > 45 °C)", SIM_SAFETY_STOP: "safety stop in mission",
     SIM_PEAK_TEMPERATURE: "peak temperature" };
+  const RECOMMENDED = { e2w: "option_c" };  // other missions: option_b (LFP)
+  const recoKey = mission => RECOMMENDED[mission] || "option_b";
   const BASIS_CLS = { datasheet: "datasheet", physics: "derived", ais156_advisory: "vendor", project_rule: "assumed" };
   const WEIGHT_LABELS = { wh_per_kg: "Delivered Wh/kg", thermal_margin: "Thermal margin", life_years: "Life (years)",
     cost_per_kwh: "Cost per kWh", served_fraction: "Load served" };
@@ -77,6 +79,7 @@
     S.cost = JSON.parse(JSON.stringify(designs.cost_defaults));
     $("cell").innerHTML = cells.map(c => `<option value="${esc(c.key)}">${esc(c.name)} (${c.chemistry})</option>`).join("");
     $("cooling").innerHTML = Object.entries(cooling).map(([k, v]) => `<option value="${esc(k)}">${esc(k)}: ${esc(v.label)}</option>`).join("");
+    renderDesignSelect();
     bindUI();
     applyPreset("e2w_discharge");
     loadReconciliation();
@@ -91,6 +94,7 @@
     $("ambient").value = ""; $("ambient").placeholder = `${S.presets[p].ambient_c} (preset)`;
     $("preset-desc").textContent = S.presets[p].description;
     S.sensors = null; S.weights = { ...S.designs.weights[S.presets[p].mission] };
+    renderDesignSelect(); syncDesignSelect();
     renderWeights(); renderCosts(); refreshSizing(); renderCellParams();
     $("recommendation").className = "reco muted"; $("recommendation").textContent = "Run the comparison for the selected mission.";
     $("compare-table").innerHTML = ""; $("compare-bars").innerHTML = "";
@@ -98,7 +102,34 @@
     $("robust").dataset.done = "";
   }
 
+  function renderDesignSelect() {
+    if (!S.designs) return;
+    const rk = recoKey(S.presets[S.preset] ? S.presets[S.preset].mission : "e2w");
+    $("design").innerHTML = Object.entries(S.designs.designs).map(([k, d]) =>
+      `<option value="${esc(k)}">${k === rk ? "★ " : ""}${esc(d.label)}${k === rk ? " (recommended)" : ""}</option>`).join("")
+      + `<option value="custom">Custom (edited below)</option>`;
+  }
+  function matchDesign(c) {
+    const hit = Object.entries(S.designs.designs).find(([, d]) => d.cell === c.cell && d.series === c.series && d.parallel === c.parallel && d.cooling === c.cooling);
+    return hit ? hit[0] : "custom";
+  }
+  function syncDesignSelect() { $("design").value = matchDesign(config()); }
+  function designName(r) {
+    const k = matchDesign({ cell: r.design.cell, series: r.design.series, parallel: r.design.parallel, cooling: r.design.cooling });
+    if (k === "custom") return { short: `This custom design (${r.design.series}S${r.design.parallel}P)`, key: k };
+    const label = S.designs.designs[k].label;
+    return { short: label.split(":")[0], full: label, key: k };
+  }
+
   function bindUI() {
+    $("design").addEventListener("change", async () => {
+      const d = S.designs.designs[$("design").value]; if (!d) return;
+      $("cell").value = d.cell; $("series").value = d.series; $("parallel").value = d.parallel; $("cooling").value = d.cooling;
+      S.sensors = null; renderCellParams(); refreshSizing(); await runMission();
+    });
+    ["cell", "series", "parallel", "cooling"].forEach(id => $(id).addEventListener("input", syncDesignSelect));
+    $("show-tags").addEventListener("change", e => $("sizing").classList.toggle("tags", e.target.checked));
+    $("vi-detail").addEventListener("toggle", () => { if ($("vi-detail").open && S.lastRun) renderCharts(S.lastRun); });
     document.querySelectorAll(".seg").forEach(b => b.addEventListener("click", async () => { applyPreset(b.dataset.preset); await runMission(); }));
     document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
@@ -163,7 +194,7 @@
       const body = { ...c, preset: S.preset, thermistors: S.sensors, cost: costPayload() };
       const r = await api("/mission/run", body);
       S.lastRun = r; S.sensors = r.layout.thermistors.map(t => ({ i: t.i, j: t.j, role: t.role }));
-      renderStatus(r); renderCharts(r); renderChecks(r); renderEvents(r); renderLayout(r.layout);
+      renderVerdict(r); renderStatus(r); renderCharts(r); renderChecks(r); renderEvents(r); renderLayout(r.layout);
       refreshSizing();
     } catch (e) { toast("Run failed: " + e.message); }
     finally { btn.disabled = false; btn.textContent = "Run mission"; }
@@ -191,7 +222,7 @@
               <div class="stat"><b>${k.load_shed_events}</b><span>load-shed events</span></div>`;
     }
     $("statusbar").innerHTML = `
-      <div class="stat"><b id="stop-reason" data-reason="${esc(r.sim.stop_reason)}">${st.html}</b><span>${esc(st.text)}</span></div>
+      <div class="stat"><b>${st.html}</b><span>${esc(st.text)}</span></div>
       <div class="stat"><b>${durTxt}</b><span>run length</span></div>
       ${kpis}
       <div class="stat"><b>${f(sm.t_cell_peak_c)} °C</b><span>peak cell, lumped</span></div>
@@ -200,7 +231,69 @@
       <div class="stat"><b>${k.charge_time_std_min ? f(k.charge_time_std_min, 0) + " min" : chip("fail", r.charge.standard_0p5c.stop_reason)}</b><span>0.5C charge 10→100 %</span></div>
       <div class="stat"><b>${k.charge_time_fast_min ? f(k.charge_time_fast_min, 0) + " min" : chip("warn", r.charge.fast_1c.stop_reason)}</b><span>1C fast charge</span></div>
       <div class="stat"><b id="compute-ms">${f(r.compute_ms, 0)} ms</b><span>engine compute time</span></div>
-      <div class="stat"><b id="check-status" data-status="${esc(ck.status)}">${chip(ckCls, ck.status)}</b><span>${ck.n_fail} failed · ${ck.n_warn} warning${ck.n_warn === 1 ? "" : "s"}</span></div>`;
+      <div class="stat"><b>${chip(ckCls, ck.status)}</b><span>${ck.n_fail} failed · ${ck.n_warn} warning${ck.n_warn === 1 ? "" : "s"}</span></div>`;
+  }
+
+  // Plain-language verdict and four headline numbers, each next to its limit.
+  function renderVerdict(r) {
+    const sm = r.sim.summary, k = r.kpi, ck = r.checks, st = stopChip(r.sim.stop_reason);
+    const e2w = r.preset.mission === "e2w", nm = designName(r);
+    const dur = r.sim.stop_time_s, durTxt = dur > 3 * 3600 ? `${f(dur / 3600, 0)}-hour` : `${f(dur / 60, 0)}-minute`;
+    const ckCls = ck.status === "REJECTED" ? "fail" : ck.status === "PASS" ? "pass" : "warn";
+    const fails = ck.findings.filter(x => x.severity === "fail"), warns = ck.findings.filter(x => x.severity === "warn");
+    const shortMsg = x => FAIL_SHORT[x.id] || x.message.split(/ \(|\. /)[0];
+    let cls, badgeTxt, head;
+    if (ck.status === "REJECTED") {
+      cls = "fail"; badgeTxt = "✗ Fails the brief";
+      head = `${nm.short} does not meet the brief: ${fails.length} check${fails.length === 1 ? "" : "s"} failed.`;
+    } else if (st.cls === "safety") {
+      cls = "fail"; badgeTxt = "✗ Safety stop";
+      head = `${nm.short} stopped early after ${f(dur / 60, 0)} minutes: ${st.text.toLowerCase()}.`;
+    } else {
+      cls = "ok"; badgeTxt = "✓ Meets the brief";
+      head = e2w ? `${nm.short} completes the ${durTxt} ride with no failed checks.`
+                 : `${nm.short} runs the full ${durTxt} solar day with no failed checks.`;
+    }
+    const sub = [];
+    if (st.cls !== "safety") sub.push(`Stopped normally: ${st.text.charAt(0).toLowerCase() + st.text.slice(1)}.`);
+    if (fails.length) sub.push(`Failed: ${fails.map(shortMsg).join("; ")}.`);
+    if (e2w && k.regen_or_charge_blocked > 0) {
+      sub.push(`The BMS blocked regen ${k.regen_or_charge_blocked} times because the cells were above the ${S.cells[r.design.cell].params.t_charge_max_c.value} °C charge limit.`);
+      if (cls === "ok") cls = "warn";
+    }
+    if (warns.length) sub.push(`${warns.length} advisory warning${warns.length === 1 ? "" : "s"}: ${warns.map(shortMsg).join("; ")}.`);
+    const el = $("verdict"); el.className = "verdict " + cls;
+    el.innerHTML = `${chip(cls === "fail" ? "fail" : "pass", badgeTxt).replace('class="chip', 'class="chip vbadge')}
+      <div><p class="vhead">${esc(head)}</p><p class="vsub">${esc(sub.join(" "))}</p>
+      <div class="codes">${nm.full ? esc(nm.full) + " · " : ""}engine codes:
+        <span id="stop-reason" data-reason="${esc(r.sim.stop_reason)}">${st.html}</span>
+        <span id="check-status" data-status="${esc(ck.status)}">${chip(ckCls, ck.status)}</span></div></div>`;
+
+    const p = S.cells[r.design.cell].params, tDis = p.t_dis_max_c.value, tChg = p.t_charge_max_c.value;
+    const peak = sm.t_cell_peak_c, hot = r.layout.t_hottest_c;
+    const tCls = peak >= tDis ? "fail" : peak >= tChg ? "warn" : "ok";
+    const tLim = tCls === "ok" ? `Limit ${tDis} °C ✓ · ${f(tDis - peak, 0)} K margin · hotspot ${f(hot)} °C`
+      : `Above the ${tChg} °C charge limit${e2w ? `: regen blocked ${k.regen_or_charge_blocked}×` : ""} · 2D hotspot ${f(hot)} °C`;
+    const tile = (v, label, lim, lc = "") => `<div class="kpi"><b>${v}</b><span class="kl">${esc(label)}</span><span class="lim ${lc}">${esc(lim)}</span></div>`;
+    const usable = r.sizing && r.sizing.energy_usable_wh ? r.sizing.energy_usable_wh.value : null;
+    let html;
+    if (e2w) {
+      const fc = r.charge.fast_1c;
+      html = tile(`~${f(k.indicative_range_km, 0)} km`, "Range per charge", "at 30 Wh/km (assumed)")
+        + tile(`${f(peak)} °C`, "Peak cell temperature", tLim, tCls)
+        + tile(`${Number(f(k.delivered_wh, 0)).toLocaleString("en-IN")} Wh`, "Energy delivered", usable ? `of ${Number(f(usable, 0)).toLocaleString("en-IN")} Wh usable (90 % window)` : "")
+        + (k.charge_time_fast_min
+          ? tile(`${f(k.charge_time_fast_min, 0)} min`, "1C fast charge 10→100 %", `Peak ${f(fc.t_peak_c)} °C ${fc.t_peak_c < tChg ? "✓" : "(above charge limit)"}`, fc.t_peak_c < tChg ? "ok" : "warn")
+          : tile("Stopped", "1C fast charge 10→100 %", (STOP_INFO[fc.stop_reason] || ["", fc.stop_reason])[1], "fail"));
+    } else {
+      const unserved = Math.max(0, k.load_demand_ah - k.load_served_ah);
+      html = tile(`${f(k.load_served_ah, 0)} / ${f(k.load_demand_ah, 0)} Ah`, "Load served / demand", unserved < 0.05 ? "Whole load served ✓" : `${f(unserved, 1)} Ah not served`, unserved < 0.05 ? "ok" : "warn")
+        + tile(`${f(peak)} °C`, "Peak cell temperature", tLim, tCls)
+        + tile(`${k.curtailed_intervals}`, "Solar slots curtailed (15 min)", "BMS holds back charge when full or hot")
+        + (k.charge_time_std_min ? tile(`${f(k.charge_time_std_min, 0)} min`, "0.5C charge 10→100 %", "Standard charge", "ok")
+          : tile("Stopped", "0.5C charge 10→100 %", (STOP_INFO[r.charge.standard_0p5c.stop_reason] || ["", r.charge.standard_0p5c.stop_reason])[1], "fail"));
+    }
+    $("kpis").innerHTML = html;
   }
 
   function renderCharts(r) {
@@ -431,7 +524,8 @@
       ["Years to 80 % (cycling)", r.rows.map(x => x.years_to_eol), null],
       ["₹ per kWh delivered", r.rows.map(x => x.inr_per_kwh_delivered || 0), null],
     ];
-    $("compare-bars").innerHTML = specs.map((s, k) => `<figure><figcaption>${esc(s[0])}</figcaption><canvas id="bar-${k}"></canvas></figure>`).join("");
+    $("compare-bars").innerHTML = specs.map((s, k) => `<figure><figcaption>${esc(s[0])}</figcaption><canvas id="bar-${k}"></canvas></figure>`).join("")
+      + `<div class="bar-legend"><span><i style="background:${C.cssVar("--ok")}"></i>Recommended</span><span><i style="background:${C.cssVar("--accent")}"></i>Feasible, not chosen</span><span><i style="background:${C.cssVar("--fail")}"></i>Rejected (fails a constraint)</span></div>`;
     specs.forEach((s, k) => C.barChart($("bar-" + k), { labels, values: s[1], colors, limit: s[2] }));
   }
 
