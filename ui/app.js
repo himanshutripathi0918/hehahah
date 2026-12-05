@@ -194,7 +194,7 @@
       const body = { ...c, preset: S.preset, thermistors: S.sensors, cost: costPayload() };
       const r = await api("/mission/run", body);
       S.lastRun = r; S.sensors = r.layout.thermistors.map(t => ({ i: t.i, j: t.j, role: t.role }));
-      renderVerdict(r); renderStatus(r); renderCharts(r); renderChecks(r); renderEvents(r); renderLayout(r.layout);
+      renderVerdict(r); renderStatus(r); renderCharts(r); render3D(r, body); renderChecks(r); renderEvents(r); renderLayout(r.layout);
       refreshSizing();
     } catch (e) { toast("Run failed: " + e.message); }
     finally { btn.disabled = false; btn.textContent = "Run mission"; }
@@ -294,6 +294,33 @@
           : tile("Stopped", "0.5C charge 10→100 %", (STOP_INFO[r.charge.standard_0p5c.stop_reason] || ["", r.charge.standard_0p5c.stop_reason])[1], "fail"));
     }
     $("kpis").innerHTML = html;
+  }
+
+  // ------------------------------------------------------------------ 3D playback
+  const COOL_SHORT = { sealed_plate: "sealed aluminium plate, no fan", passive: "passive sealed, natural convection",
+    forced_air: "open forced air (fan)", forced_air_high: "open forced air, high flow" };
+  const refCache = new Map();
+  async function render3D(r, body) {
+    const st = $("v3-status");
+    if (!window.VT3D || !window.VT3D.supported()) {
+      $("v3d").innerHTML = '<p class="hint">3D view needs WebGL, which this browser has turned off. Every number above is unaffected.</p>';
+      return;
+    }
+    const cur = designName(r), mission = r.preset.mission;
+    const refKey = cur.key === "baseline" ? recoKey(mission) : "baseline", ref = S.designs.designs[refKey];
+    const refBody = { ...body, cell: ref.cell, series: ref.series, parallel: ref.parallel, cooling: ref.cooling, thermistors: null };
+    const ck = JSON.stringify(refBody);
+    try {
+      st.textContent = "loading reference run…";
+      let rr = refCache.get(ck);
+      if (!rr) { rr = await api("/mission/run", refBody); refCache.set(ck, rr); }
+      if (S.lastRun !== r) return;  // a newer run started meanwhile
+      const side = (run, name) => ({ run, name, sub: COOL_SHORT[run.design.cooling] || run.design.cooling,
+        cellH: S.cells[run.design.cell].params.height_mm.value, tChg: S.cells[run.design.cell].params.t_charge_max_c.value });
+      window.VT3D.show($("v3d"), { e2w: mission === "e2w", ambient: r.preset.ambient_c,
+        current: side(r, cur.short), reference: side(rr, ref.label.split(":")[0]) });
+      st.textContent = `reference: ${ref.label}`;
+    } catch (e) { st.textContent = "3D view unavailable: " + e.message; }
   }
 
   function renderCharts(r) {

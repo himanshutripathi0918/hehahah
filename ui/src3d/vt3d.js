@@ -1,0 +1,306 @@
+/* VoltTwin 3D ride playback. Source for ui/vt3d.bundle.js (build: scripts/build_3d.sh).
+ * Draws the current design next to a reference design, from live /mission/run results,
+ * and plays the run back so cell colours follow temperature. Cell colours scale each
+ * cell's end-of-run 2D-screen temperature along the lumped temperature curve:
+ * illustrative, not CFD. Works offline: three.js is bundled in. */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const RAMP = [[0, 0x2b6cb0], [0.3, 0x14b8a6], [0.55, 0xeab308], [0.75, 0xf97316], [1, 0xef4444]].map(([u, c]) => [u, new THREE.Color(c)]);
+const PLAY_SECONDS = 17;  // a whole run plays in about 17 s at 1x
+
+function rampColor(u, out) {
+  u = Math.max(0, Math.min(1, u));
+  for (let k = 1; k < RAMP.length; k++) if (u <= RAMP[k][0]) {
+    const a = RAMP[k - 1], b = RAMP[k]; return out.copy(a[1]).lerp(b[1], (u - a[0]) / (b[0] - a[0]));
+  }
+  return out.copy(RAMP[RAMP.length - 1][1]);
+}
+
+const HTML = `
+<div class="v3-stage"></div>
+<div class="v3-tip"></div>
+<div class="v3-delta"><b>–</b><span>current vs reference, right now</span></div>
+<aside class="v3-hud" data-side="A"></aside>
+<aside class="v3-hud" data-side="B"></aside>
+<div class="v3-bar">
+  <button class="v3-play" type="button">▶ Play</button>
+  <span class="v3-clock">0:00</span>
+  <input class="v3-scrub" type="range" min="0" step="0.01" value="0" aria-label="Run time">
+  <span class="v3-sp"><button type="button" data-sp="0.5">½×</button><button type="button" data-sp="1" class="on">1×</button><button type="button" data-sp="3">3×</button></span>
+  <label>Exploded <input class="v3-ex" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <label><input class="v3-spin" type="checkbox"> Rotate</label>
+  <button class="v3-full" type="button" title="Full screen">⛶</button>
+</div>
+<p class="v3-note">Colours scale each cell's end-of-run 2D-screen temperature along the lumped temperature curve from the engine: illustrative, not CFD. Cooling h values are assumed until bench data exists. Drag to rotate, scroll to zoom, hover a cell.</p>`;
+
+function hudHTML(m) {
+  return `<h4>${esc(m.name)}<small>${esc(m.sub)}</small></h4><div class="t">–</div>
+  <div class="ramp"><u style="left:${m.limPct}%"></u><i></i></div>
+  <div class="scale"><span>${m.tmin}</span><span>${m.tChg} °C charge limit</span><span>${m.tmin + 15} °C</span></div>
+  <div class="row"><span>State of charge</span><b class="socv">–</b></div><div class="soc"><i></i></div>
+  <div class="row"><span>${m.blockedLabel}</span><b class="blk">0</b></div>
+  <div class="row"><span>Pack mass</span><b>${m.mass.toFixed(1)} kg</b></div>
+  <span class="st ok">Inside all limits</span>`;
+}
+
+class Viewer {
+  constructor(root) {
+    this.root = root; root.classList.add('vt3d'); root.innerHTML = HTML;
+    const q = s => root.querySelector(s); this.q = q;
+    this.stage = q('.v3-stage');
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.stage.appendChild(this.renderer.domElement);
+    this.labels = new CSS2DRenderer(); this.labels.domElement.className = 'v3-labels'; this.stage.appendChild(this.labels.domElement);
+    const scene = this.scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07111d); scene.fog = new THREE.Fog(0x07111d, 1600, 7000);
+    this.cam = new THREE.PerspectiveCamera(34, 2, 1, 9000);
+    this.ctl = new OrbitControls(this.cam, this.labels.domElement);
+    Object.assign(this.ctl, { enableDamping: true, maxPolarAngle: Math.PI * 0.49, minDistance: 250, maxDistance: 6000, autoRotateSpeed: 0.6 });
+    scene.add(new THREE.HemisphereLight(0xbcd7ff, 0x0b1626, 1.2));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(300, 600, 400); scene.add(key);
+    const rim = new THREE.DirectionalLight(0x4d9be0, 1.5); rim.position.set(-500, 200, -400); scene.add(rim);
+    const grid = new THREE.GridHelper(4000, 80, 0x1d3550, 0x10233a); grid.position.y = -32; scene.add(grid);
+    this.mats = {
+      cap: new THREE.MeshStandardMaterial({ color: 0xcfd6dd, metalness: 0.9, roughness: 0.3 }),
+      alu: new THREE.MeshStandardMaterial({ color: 0xaab6c2, metalness: 0.85, roughness: 0.3 }),
+      nickel: new THREE.MeshStandardMaterial({ color: 0xd08a4e, metalness: 0.6, roughness: 0.4 }),
+      floor: new THREE.MeshStandardMaterial({ color: 0x2a3644, roughness: 0.8 }),
+    };
+    this.mods = []; this.t = 0; this.playing = false; this.speed = 1; this.explode = 0; this.intro = 1;
+    this.visible = true; this.clock = 0; this.tmpC = new THREE.Color();
+    this.reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.P1 = new THREE.Vector3(0, 560, 980); this.P0 = new THREE.Vector3(0, 1500, 1900);
+    this.ctl.addEventListener('start', () => { this.userMoved = true; });
+    this.bind();
+    new ResizeObserver(() => this.resize()).observe(root);
+    new IntersectionObserver(es => { this.visible = es[0].isIntersecting; }).observe(root);
+    this.last = performance.now();
+    const loop = now => { this.frame(now); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  bind() {
+    const q = this.q;
+    q('.v3-play').onclick = () => { if (this.t >= this.tmax) this.t = 0; this.setPlaying(!this.playing); };
+    q('.v3-scrub').oninput = e => { this.t = +e.target.value; this.setPlaying(false); };
+    this.root.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
+      this.speed = +b.dataset.sp; this.root.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); });
+    q('.v3-ex').oninput = e => { this.explode = +e.target.value; this.applyExplode(); };
+    q('.v3-spin').onchange = e => { this.ctl.autoRotate = e.target.checked; };
+    q('.v3-full').onclick = () => {
+      try { if (document.fullscreenElement) document.exitFullscreen(); else this.root.requestFullscreen(); } catch (e) { /* not allowed */ }
+    };
+    const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = q('.v3-tip');
+    this.labels.domElement.addEventListener('pointermove', e => {
+      const r = this.renderer.domElement.getBoundingClientRect();
+      mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(mouse, this.cam);
+      const hit = ray.intersectObjects(this.mods.flatMap(m => m.cells), false)[0];
+      if (!hit) { tip.style.display = 'none'; return; }
+      const u = hit.object.userData;
+      tip.style.display = 'block'; tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 10) + 'px';
+      tip.innerHTML = `<b>${esc(u.name)}</b> · series group ${u.i + 1}, cell ${u.j + 1}<br>${u.t.toFixed(1)} °C`;
+    });
+    this.labels.domElement.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+  }
+
+  setPlaying(p) { this.playing = p; this.q('.v3-play').textContent = p ? '❚❚ Pause' : (this.t >= this.tmax ? '↺ Replay' : '▶ Play'); }
+
+  clear() {
+    for (const m of this.mods) {
+      this.scene.remove(m.root);
+      m.root.traverse(o => {
+        if (o.isCSS2DObject && o.element) o.element.remove();
+        if (o.geometry) o.geometry.dispose();
+        if (o.material && !Object.values(this.mats).includes(o.material)) o.material.dispose();
+      });
+    }
+    this.mods = [];
+  }
+
+  buildModule(m, offsetX, side) {
+    const L = m.bbox.length, W = m.bbox.width, ox = -L / 2, oz = -W / 2, CH = m.cellH, dia = m.dia;
+    const root = new THREE.Group(); root.position.x = offsetX; this.scene.add(root);
+    const parts = { plate: new THREE.Group(), cells: new THREE.Group(), bus: new THREE.Group(), lid: new THREE.Group() };
+    Object.values(parts).forEach(g => root.add(g));
+    if (m.plate) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(L + 12, 8, W + 12), this.mats.alu); plate.position.y = -4; parts.plate.add(plate);
+      for (let k = 0; k < 14; k++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(L + 12, 14, 2.5), this.mats.alu); fin.position.set(0, -15, oz - 6 + (k + 0.5) * (W + 12) / 14); parts.plate.add(fin); }
+    } else {
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(L + 12, 3, W + 12), this.mats.floor); floor.position.y = -1.5; parts.plate.add(floor);
+    }
+    const cellGeo = new THREE.CylinderGeometry(dia / 2 - 0.5, dia / 2 - 0.5, CH, 24);
+    const capGeo = new THREE.CylinderGeometry(dia / 2 - 3, dia / 2 - 3, 1.5, 16);
+    const cells = [], pos = {};
+    for (const c of m.cells) {
+      const mesh = new THREE.Mesh(cellGeo, new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.15 }));
+      mesh.position.set(ox + c.x, 1.5 + CH / 2, oz + c.y);
+      const cap = new THREE.Mesh(capGeo, this.mats.cap); cap.position.y = CH / 2 + 0.75; mesh.add(cap);
+      mesh.userData = { i: c.i, j: c.j, tEnd: c.t_c, t: m.amb, name: m.name };
+      parts.cells.add(mesh); cells.push(mesh); pos[c.i + ',' + c.j] = [ox + c.x, oz + c.y];
+    }
+    const S = 1 + Math.max(...m.cells.map(c => c.i)), P = 1 + Math.max(...m.cells.map(c => c.j)), yb = 1.5 + CH + 2;
+    const strip = (a, b, w) => {
+      if (!a || !b) return;
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const s = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(dx, dz) + w, 0.8, w), this.mats.nickel);
+      s.position.set((a[0] + b[0]) / 2, yb, (a[1] + b[1]) / 2); s.rotation.y = -Math.atan2(dz, dx); parts.bus.add(s);
+    };
+    for (let i = 0; i < S; i++) for (let j = 0; j < P - 1; j++) strip(pos[i + ',' + j], pos[i + ',' + (j + 1)], 4.5);
+    for (let i = 0; i < S - 1; i++) { const j = i % 2 ? 0 : P - 1; strip(pos[i + ',' + j], pos[(i + 1) + ',' + j], 7); }
+    const ths = m.thermistors.map(t => {
+      const p = pos[t.i + ',' + t.j]; if (!p) return null;
+      const s = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.8 }));
+      s.position.set(p[0], yb + 3, p[1]); parts.bus.add(s); return s;
+    }).filter(Boolean);
+    const H = CH + 16;
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(L + 12, H - 4, W + 12), new THREE.MeshStandardMaterial({ color: 0x4d9be0, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+    shell.position.y = (H - 4) / 2; parts.lid.add(shell);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(shell.geometry), new THREE.LineBasicMaterial({ color: side === 'B' ? 0x14b8a6 : 0x64748b, transparent: true, opacity: 0.8 }));
+    edges.position.copy(shell.position); parts.lid.add(edges);
+    const halo = new THREE.PointLight(0xff5a1f, 0, 140, 1.6); halo.position.y = CH + 20; root.add(halo);
+    const NP = 120, pp = new Float32Array(NP * 3), seeds = [];
+    for (let k = 0; k < NP; k++) seeds.push([ox + Math.random() * L, oz + Math.random() * W, Math.random()]);
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+    const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: m.plate ? 0x5eead4 : 0xfb923c, size: 3.2, transparent: true, opacity: 0, depthWrite: false }));
+    root.add(pts);
+    const mk = (cls, html, x, y, z) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; const o = new CSS2DObject(d); o.position.set(x, y, z); root.add(o); return d; };
+    mk('v3-title ' + (side === 'B' ? 'cur' : 'ref'), `${side === 'B' ? 'Current: ' : 'Reference: '}${esc(m.name)}<span>${esc(m.sub)}</span>`, 0, -40, W / 2 + 40);
+    const flash = mk('v3-flash', `${esc(m.blockedFlash)} · above ${m.tChg} °C`, 0, H + 14, 0);
+    return Object.assign(m, { root, parts, cells, ths, halo, pts, pp, seeds, flash, CH, L, W, side, lastFlash: -99 });
+  }
+
+  show(payload) {
+    this.clear();
+    const prep = (x, side) => {
+      const r = x.run, s = r.sim.series, n = s.t_s.length, step = Math.max(1, Math.ceil(n / 400)), ts = [];
+      for (let k = 0; k < n; k += step) ts.push([s.t_s[k] / 60, s.t_cell_c[k], s.soc[k] * 100]);
+      ts.push([s.t_s[n - 1] / 60, s.t_cell_c[n - 1], s.soc[n - 1] * 100]);
+      const amb = payload.ambient, tmin = Math.min(35, Math.floor(amb));
+      return {
+        name: x.name, sub: x.sub, ts, amb, tmin, tChg: x.tChg, limPct: Math.max(0, Math.min(100, (x.tChg - tmin) / 15 * 100)),
+        events: r.sim.events.filter(e => e.event === 'CHARGE_BLOCKED_TEMPERATURE').map(e => e.t_s / 60),
+        cells: r.layout.cells, thermistors: r.layout.thermistors, bbox: r.layout.bbox_mm, dia: r.layout.cell_diameter_mm,
+        cellH: x.cellH || 70, peak: r.sim.summary.t_cell_peak_c, stop: r.sim.stop_time_s / 60,
+        mass: r.kpi.mass_total_kg || r.sizing.mass_pack_kg.value, plate: r.design.cooling === 'sealed_plate',
+        blockedLabel: payload.e2w ? 'Regen blocked (too hot)' : 'Charge blocked (too hot)', blockedFlash: payload.e2w ? 'REGEN BLOCKED' : 'CHARGE BLOCKED',
+      };
+    };
+    const A = prep(payload.reference, 'A'), B = prep(payload.current, 'B');
+    const GAP = 210;
+    this.buildModule(A, -(A.bbox.length / 2 + GAP / 2), 'A');
+    this.buildModule(B, B.bbox.length / 2 + GAP / 2, 'B');
+    this.mods = [A, B];
+    this.q('[data-side="A"]').innerHTML = hudHTML(A);
+    this.q('[data-side="B"]').innerHTML = hudHTML(B);
+    this.q('[data-side="B"]').classList.add('cur');
+    this.tmax = Math.max(A.stop, B.stop); this.q('.v3-scrub').max = this.tmax;
+    this.hours = this.tmax > 180;
+    this.span = (A.bbox.length + B.bbox.length + GAP) / 842;
+    this.ctl.target.set(0, 105, 60);
+    this.resize();
+    const first = !this.started; this.started = true;
+    if (this.reduced) { this.t = this.tmax; this.setPlaying(false); this.cam.position.copy(this.P1); this.intro = 1; this.explode = 0; }
+    else {
+      this.t = 0;
+      if (first) { this.intro = 0; this.cam.position.copy(this.P0); this.explode = 1; } else { this.explode = +this.q('.v3-ex').value; }
+      this.applyExplode();
+      this.autoplayAt = first ? 2.8 : 0.3; this.clockAtShow = this.clock;
+      this.setPlaying(false);
+    }
+  }
+
+  seek(tMin, play = false) { this.intro = 1; this.cam.position.copy(this.P1); this.explode = +this.q('.v3-ex').value; this.applyExplode(); this.autoplayAt = null; this.t = Math.min(tMin, this.tmax || 0); this.setPlaying(play); }
+
+  resize() {
+    const r = this.stage.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
+    this.renderer.setSize(r.width, r.height); this.labels.setSize(r.width, r.height);
+    this.cam.aspect = r.width / r.height; this.cam.updateProjectionMatrix();
+    const k = Math.max(1, 1.6 / this.cam.aspect) * (this.span || 1);
+    this.P1 = new THREE.Vector3(0, 480 * k, 840 * k); this.P0 = new THREE.Vector3(0, 1500 * k, 1900 * k);
+    if (this.intro >= 1 && !this.userMoved) this.cam.position.copy(this.P1);
+  }
+
+  applyExplode() {
+    for (const m of this.mods) { m.parts.plate.position.y = -50 * this.explode; m.parts.bus.position.y = 40 * this.explode; m.parts.lid.position.y = 90 * this.explode; m.parts.lid.visible = this.explode < 0.95; }
+    this.q('.v3-ex').value = this.explode;
+  }
+
+  sample(m, tm) {
+    const ts = m.ts; if (tm <= ts[0][0]) return ts[0];
+    let lo = 0, hi = ts.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid][0] < tm) lo = mid; else hi = mid; }
+    const a = ts[lo], b = ts[hi], f = Math.max(0, Math.min(1, (tm - a[0]) / ((b[0] - a[0]) || 1)));
+    return a.map((v, i) => v + (b[i] - v) * f);
+  }
+
+  frame(now) {
+    const dt = Math.min(0.05, (now - this.last) / 1000 || 0); this.last = now; this.clock += dt;
+    if (!this.mods.length || !this.visible || document.hidden) return;
+    if (this.intro < 1) {
+      this.intro = Math.min(1, this.intro + dt / 2.6); const e = 1 - Math.pow(1 - this.intro, 3);
+      this.cam.position.lerpVectors(this.P0, this.P1, e); this.explode = 1 - e; this.applyExplode();
+    }
+    if (this.autoplayAt != null && this.clock - this.clockAtShow >= this.autoplayAt) { this.autoplayAt = null; this.setPlaying(true); }
+    if (this.playing) { this.t += dt * this.speed * this.tmax / PLAY_SECONDS; if (this.t >= this.tmax) { this.t = this.tmax; this.setPlaying(false); } }
+    this.q('.v3-scrub').value = this.t;
+    const tt = this.t;
+    this.q('.v3-clock').textContent = this.hours ? `${Math.floor(tt / 60)} h ${String(Math.floor(tt % 60)).padStart(2, '0')}` : `${Math.floor(tt)}:${String(Math.floor((tt % 1) * 60)).padStart(2, '0')}`;
+    const temps = {};
+    for (const m of this.mods) {
+      const tm = Math.min(tt, m.stop), s = this.sample(m, tm), tl = s[1]; temps[m.side] = tl;
+      const den = m.peak - m.amb, frac = Math.abs(den) < 0.05 ? 1 : (tl - m.amb) / den;
+      let hot = null, hotT = -1e9;
+      for (const c of m.cells) {
+        const t = m.amb + (c.userData.tEnd - m.amb) * frac; c.userData.t = t;
+        rampColor((t - m.tmin) / 15, this.tmpC); c.material.color.copy(this.tmpC);
+        c.material.emissive.copy(this.tmpC); c.material.emissiveIntensity = Math.min(0.35, Math.max(0, t - (m.tChg - 1)) * 0.08);
+        if (t > hotT) { hotT = t; hot = c; }
+      }
+      m.halo.position.x = hot.position.x; m.halo.position.z = hot.position.z;
+      m.halo.intensity = Math.min(6000, Math.max(0, hotT - (m.tChg - 2)) * 1100);
+      const pulse = 0.55 + 0.45 * Math.sin(this.clock * 4);
+      m.ths.forEach(o => { o.material.emissiveIntensity = 0.4 + 1.2 * pulse; o.scale.setScalar(1 + 0.25 * pulse); });
+      const qh = Math.max(0, Math.min(1, (tl - m.amb) / 8));
+      m.pts.material.opacity = 0.12 + 0.6 * qh;
+      for (let k = 0; k < m.seeds.length; k++) {
+        const sd = m.seeds[k]; sd[2] = (sd[2] + dt * (m.plate ? 0.5 : 0.12)) % 1;
+        m.pp[k * 3] = sd[0]; m.pp[k * 3 + 1] = m.plate ? (2 - sd[2] * 45 - this.explode * 60 * sd[2]) : (m.CH + 6 + sd[2] * 70); m.pp[k * 3 + 2] = sd[1];
+      }
+      m.pts.geometry.attributes.position.needsUpdate = true;
+      let nb = 0; while (nb < m.events.length && m.events[nb] <= tm) nb++;
+      if (nb && tm - m.events[nb - 1] < Math.max(1.2, this.tmax / 90)) m.lastFlash = this.clock;
+      m.flash.classList.toggle('on', this.clock - m.lastFlash < 0.9);
+      const h = this.q(`[data-side="${m.side}"]`);
+      const tEl = h.querySelector('.t'); tEl.textContent = `${tl.toFixed(1)} °C`; tEl.style.color = '#' + rampColor((tl - m.tmin) / 15, this.tmpC).getHexString();
+      h.querySelector('.soc i').style.width = `${s[2]}%`; h.querySelector('.socv').textContent = `${s[2].toFixed(0)} %`;
+      h.querySelector('.blk').textContent = nb;
+      const st = h.querySelector('.st');
+      st.textContent = tt >= m.stop ? `Run done at ${this.hours ? (m.stop / 60).toFixed(1) + ' h' : m.stop.toFixed(0) + ' min'}` : (tl >= m.tChg ? `Above ${m.tChg} °C charge limit` : 'Inside all limits');
+      st.className = 'st ' + (tl >= m.tChg ? 'bad' : 'ok');
+      h.querySelector('.ramp i').style.left = `${Math.max(0, Math.min(100, (tl - m.tmin) / 15 * 100))}%`;
+    }
+    const d = temps.A - temps.B, del = this.q('.v3-delta b');
+    del.textContent = Math.abs(d) < 0.05 ? 'same temperature' : `${Math.abs(d).toFixed(1)} K ${d > 0 ? 'cooler' : 'hotter'}`;
+    del.className = d < -0.05 ? 'hot' : '';
+    this.ctl.update();
+    this.renderer.render(this.scene, this.cam); this.labels.render(this.scene, this.cam);
+  }
+}
+
+let viewer = null;
+window.VT3D = {
+  supported() { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } },
+  show(el, payload) {
+    if (!viewer) viewer = new Viewer(el);
+    viewer.show(payload);
+    return viewer;
+  },
+  seek(t, play) { if (viewer) viewer.seek(t, play); },
+  get viewer() { return viewer; },
+};

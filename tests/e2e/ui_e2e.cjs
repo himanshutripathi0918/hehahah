@@ -48,6 +48,9 @@ function check(name, cond, detail = "") {
   check("e2w: checks status shown", !!(await page.getAttribute("#check-status", "data-status")));
   check("e2w: opens on the selected design (Option C, sealed plate)", st1.design.cooling === "sealed_plate" && (await page.inputValue("#design")) === "option_c");
   check("e2w: plain-language verdict and 4 headline numbers shown", (await page.locator("#verdict .vhead").innerText()).length > 20 && (await page.locator("#kpis .kpi").count()) === 4);
+  await page.waitForFunction(() => document.getElementById("v3-status").textContent.startsWith("reference:") || !!document.querySelector("#v3d .hint"), null, { timeout: 20000 });
+  const v3 = await page.evaluate(() => ({ gl: window.VT3D && window.VT3D.supported(), mods: window.VT3D && window.VT3D.viewer ? window.VT3D.viewer.mods.length : 0 }));
+  check("3D playback: current design and reference drawn (or WebGL fallback note shown)", v3.gl ? v3.mods === 2 : (await page.locator("#v3d .hint").count()) === 1, JSON.stringify(v3));
   await shot("01_e2w_simulation.png");
 
   // layout tab: editable thermistors

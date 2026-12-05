@@ -94,6 +94,11 @@
     <section class="panel active" id="panel-sim">
       <div class="verdict" id="verdict"><span class="muted">Running the mission…</span></div>
       <div class="kpis" id="kpis"></div>
+      <section class="card v3card" id="v3-card">
+        <div class="btnrow between"><h3>3D ride playback <span class="muted small">current design vs reference, from this run</span></h3><span class="muted small" id="v3-status"></span></div>
+        <div id="v3d"></div>
+        <p class="hint">Cell colours scale each cell's end-of-run 2D-screen temperature along the lumped temperature curve from the engine: illustrative, not CFD. Cooling h values are assumed until bench data exists. Drag to rotate, scroll to zoom, hover a cell, ⛶ for full screen.</p>
+      </section>
       <div class="charts">
         <figure class="chart"><figcaption>Cell temperature vs limits (°C, lumped)</figcaption><canvas id="c-t"></canvas></figure>
         <figure class="chart"><figcaption>State of charge (%)</figcaption><canvas id="c-soc"></canvas></figure>
@@ -233,6 +238,7 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="charts.js"></script>
+<script src="vt3d.bundle.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
