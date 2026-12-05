@@ -317,7 +317,7 @@
       const rn = `${dn(ref.key).name} (${dn(ref.key).tag})`;
       const dTxt = dT === 0 ? `same peak temperature as ${rn}` : `${Math.abs(dT).toFixed(1)} K ${dT < 0 ? "cooler" : "hotter"} than ${rn} at peak`;
       const [rc] = resultOf(r);
-      const cTxt = fails.length ? `fails ${fails.length} check${fails.length === 1 ? "" : "s"}` : rc === "warn" ? "passes with warnings" : st.cls === "safety" ? "safety stop" : "no failed checks";
+      const cTxt = fails.length ? `fails ${fails.length} check${fails.length === 1 ? "" : "s"}` : rc === "warn" ? "passes with warnings" : st.cls === "safety" ? "safety stop" : warns.length ? "no failed checks" : "passes all checks";
       const tail = e2w ? `~${f(k.indicative_range_km, 0)} km range` : `${f(k.load_served_ah, 0)} of ${f(k.load_demand_ah, 0)} Ah load served`;
       head = `${nm.name}: ${dTxt} · ${cTxt} · ${tail}`;
     }
@@ -677,7 +677,7 @@
     try {
       const amb = $("ambient").value.trim();
       const r = await api("/compare", { preset: S.preset, custom: S.custom, cost: costPayload(), weights: S.weights,
-        ambient_c: amb === "" ? null : +amb });
+        ambient_c: amb === "" ? null : +amb, active_parallel_protection: $("app").checked });
       S.lastCompare = r; renderCompare(r);
     } catch (e) { toast("Comparison failed: " + e.message); }
     finally { btn.disabled = false; btn.textContent = "Run comparison"; }

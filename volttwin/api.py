@@ -236,6 +236,7 @@ class CompareIn(BaseModel):
     cost: Optional[dict] = None
     weights: Optional[Dict[str, float]] = None
     ambient_c: Optional[float] = None
+    active_parallel_protection: bool = False
 
 
 class LayoutIn(BaseModel):
@@ -283,7 +284,8 @@ def mission_run(body: MissionIn):
 
 @app.post("/compare")
 def compare_designs(body: CompareIn):
-    return _run(compare, body.preset, body.design_keys, body.custom, body.cost, body.ambient_c, body.weights)
+    return _run(compare, body.preset, body.design_keys, body.custom, body.cost, body.ambient_c, body.weights,
+                body.active_parallel_protection)
 
 
 @app.post("/layout")

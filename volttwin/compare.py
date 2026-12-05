@@ -256,7 +256,7 @@ def score_parts(metrics: Dict[str, Dict[str, float]], w: Dict[str, float]) -> Di
 
 def compare(preset: str, design_keys: Optional[List[str]] = None, custom: Optional[List[dict]] = None,
             cost: Optional[dict] = None, ambient_c: Optional[float] = None,
-            weights: Optional[Dict[str, float]] = None) -> dict:
+            weights: Optional[Dict[str, float]] = None, active_parallel_protection: bool = False) -> dict:
     designs = [{"key": k, **DESIGNS[k]} for k in (design_keys or list(DESIGNS))]
     for i, d in enumerate(custom or []):
         designs.append({"key": d.get("key", f"custom_{i+1}"), "label": d.get("label", "Custom design"),
@@ -264,7 +264,7 @@ def compare(preset: str, design_keys: Optional[List[str]] = None, custom: Option
     rows = []
     for d in designs:
         r = run_mission(d["cell"], d["series"], d["parallel"], preset, cooling=d["cooling"], cost=cost,
-                        ambient_c=ambient_c, max_points=300)
+                        ambient_c=ambient_c, max_points=300, active_parallel_protection=active_parallel_protection)
         sz, s, a = flat(r["sizing"]), r["sim"]["summary"], r["ageing"]
         rows.append({
             "key": d["key"], "label": d["label"], "origin": d["origin"], "cell": d["cell"],
