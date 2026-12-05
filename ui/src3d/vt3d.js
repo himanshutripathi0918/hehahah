@@ -215,7 +215,7 @@ class Viewer {
     }
   }
 
-  seek(tMin, play = false) { this.intro = 1; this.cam.position.copy(this.P1); this.explode = +this.q('.v3-ex').value; this.applyExplode(); this.autoplayAt = null; this.t = Math.min(tMin, this.tmax || 0); this.setPlaying(play); }
+  seek(tMin, play = false) { if (this.intro < 1) this.q('.v3-ex').value = 0; this.intro = 1; this.cam.position.copy(this.P1); this.explode = +this.q('.v3-ex').value; this.applyExplode(); this.autoplayAt = null; this.t = Math.min(tMin, this.tmax || 0); this.setPlaying(play); }
 
   resize() {
     const r = this.stage.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
