@@ -27,6 +27,19 @@ python3 -m pip download -r requirements.txt -d wheels
 python3 -m pip install --no-index --find-links wheels -r requirements.txt
 ```
 
+## Demo Lab (tab 6) and new endpoints
+
+Tab **6 · Demo Lab** runs a registered case on several designs in parallel and compares them: three-pack 3D,
+synced charts, comparison table, radar, rule-based decision, events timeline, BoM (₹ assumed), screenshot,
+WebM clip, JSON/CSV and a one-page PDF. Header buttons: **Guided demo** (60 s) and **Projector** mode.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /presets`, `GET /designs` | Presets and designs (single source; `recommended` per mission) |
+| `GET /cases` | Demo case registry (`volttwin/cases.py`; a new case is data only) |
+| `POST /demo/run` | `{case_id, design_ids?, ambient_c?, dcir_mohm?, stream?}`; `stream=true` gives NDJSON progress |
+| `GET /cost-assumptions` | BoM cost values from `volttwin/config/bom_costs.json`, labelled ₹ (assumed) |
+
 ## Test
 
 ```bash
@@ -35,6 +48,7 @@ python3 -m pytest                                 # full suite, incl. browser E2
 python3 scripts/gen_doc_numbers.py                # refresh the engine numbers quoted in docs/ (tests fail if they drift)
 node tests/e2e/ui_e2e.cjs http://127.0.0.1:8000   # browser E2E on its own (both missions)
 node tests/e2e/acceptance_3d.cjs http://127.0.0.1:8000  # 3D playback acceptance checks
+node tests/e2e/demo_lab.cjs http://127.0.0.1:8000       # Demo Lab, 3D features, visuals, presentation (final build)
 python3 scripts/run_presets.py                    # both missions + comparisons -> outputs/
 python3 scripts/run_sensitivity.py                # robustness studies -> outputs/, docs/sensitivity.md
 python3 scripts/run_demo.py                       # Stage 1 evidence -> outputs/

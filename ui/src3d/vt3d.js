@@ -311,6 +311,7 @@ class Viewer {
   // (also accepts the 2-pack form { reference, current }).
   show(payload) {
     this.clear();
+    this.payload = payload; this.shownAt = performance.now();
     const packs = payload.packs || [{ ...payload.reference, role: 'Reference' }, { ...payload.current, role: 'Current' }];
     const pair = payload.pair || [0, packs.length - 1];
     const prep = (x, idx) => {
@@ -695,6 +696,14 @@ class Viewer {
       const h = this.q(`.v3-hud[data-side="${m.side}"]`), tEl = h.querySelector('.t');
       tEl.textContent = `${m.shownT.toFixed(1)} °C`; tEl.style.color = rampCss((m.shownT - m.tmin) / 15);
       this.q(`.lg-bar i[data-side="${m.side}"]`).style.left = `${Math.max(0, Math.min(100, (m.shownT - m.tmin) / 15 * 100))}%`;
+    }
+    // legend labels: markers closer than ~7 % share one label (e.g. "Baseline · C") instead of overprinting
+    const lgs = this.mods.map(m => ({ m, el: this.q(`.lg-bar i[data-side="${m.side}"]`) })).map(o => ({ ...o, x: parseFloat(o.el.style.left) || 0 })).sort((a, b) => a.x - b.x);
+    let grp = null;
+    for (const o of lgs) {
+      const em = o.el.querySelector('em');
+      if (grp && o.x - grp.x < 7) { em.style.visibility = 'hidden'; grp.tags.push(o.m.tag); grp.em.textContent = grp.tags.join(' · '); }
+      else { em.style.visibility = ''; em.textContent = o.m.tag; grp = { x: o.x, em, tags: [o.m.tag] }; }
     }
     // headline from the two displayed (rounded) card values, so it always matches them
     const sA = A0.side, sB = B0.side;

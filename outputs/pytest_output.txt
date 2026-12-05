@@ -1,23 +1,10 @@
-============================= test session starts ==============================
-platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0
-rootdir: /tmp/claude-0/-home-user/7535b968-19df-5eb5-8ee2-1609f21b6aae/scratchpad/verify1/volttwin
-configfile: pytest.ini
-testpaths: tests
-plugins: anyio-4.15.1
-collected 88 items
-
-tests/test_ageing_rules_api.py ...............                           [ 17%]
-tests/test_ecm_thermal.py ........................                       [ 44%]
-tests/test_pack_sizing.py .........                                      [ 54%]
-tests/test_stage2.py ...................                                 [ 76%]
-tests/test_stage3.py ........                                            [ 85%]
-tests/test_validation_scenarios.py .............                         [100%]
-
+........................................................................ [ 71%]
+.............................                                            [100%]
 ==================================== PASSES ====================================
 ________________________ test_browser_e2e_both_presets _________________________
 ----------------------------- Captured stdout call -----------------------------
-PASS  e2w: run finished with a named stop reason  (SOC_EMPTY)
-PASS  e2w: ends on end-of-energy, not a safety trip  (SOC_EMPTY)
+PASS  e2w: run finished with a named stop reason  (DOD_LIMIT)
+PASS  e2w: ends on end-of-energy, not a safety trip  (DOD_LIMIT)
 PASS  e2w: chart c-v drawn
 PASS  e2w: chart c-i drawn
 PASS  e2w: chart c-soc drawn
@@ -25,6 +12,9 @@ PASS  e2w: chart c-t drawn
 PASS  e2w: current goes both ways (discharge pulses and regen)
 PASS  e2w: constraint table rendered
 PASS  e2w: checks status shown
+PASS  e2w: opens on the selected design (Option C, sealed plate)
+PASS  e2w: plain-language verdict and 4 headline numbers shown
+PASS  3D playback: current design and reference drawn (or WebGL fallback note shown)  ({"gl":true,"mods":2})
 PASS  layout: clicking a cell adds a thermistor  (4 -> 5)
 PASS  layout: clicking again removes it
 PASS  layout: export downloads JSON  (volttwin_layout.json)
@@ -49,19 +39,110 @@ PASS  solar: chart c-i drawn
 PASS  solar: chart c-soc drawn
 PASS  solar: chart c-t drawn
 PASS  solar compare: recommends LFP Option B  (option_b)
-PASS  solar robustness: 288-case ranking check ran  (84 reversals)
+PASS  solar robustness: 288-case ranking check ran  (71 reversals)
 PASS  solar: exports saved
 PASS  assumptions: heat benchmark shows 70.229 W, 87.084 W and 90.675 W
 PASS  assumptions: LFP reconciliation lists 3 cells + spec-mass row
 PASS  requirements: all 13 brief items mapped
-PASS  config: DCIR 31 mΩ gives 87.08 W at 1C in live sizing  (Joule heat at 1C derived
+PASS  config: DCIR 31 mΩ gives 87.08 W at 1C in live sizing  (Joule heat at 1C
 87.08 W)
 PASS  no browser console errors
 PASS  offline: no request left the local machine
 
-41/41 browser checks passed
+44/44 browser checks passed
 
-- generated xml file: /tmp/claude-0/-home-user/7535b968-19df-5eb5-8ee2-1609f21b6aae/scratchpad/verify1/volttwin/outputs/pytest_report.xml -
+__________________________ test_browser_acceptance_3d __________________________
+----------------------------- Captured stdout call -----------------------------
+PASS  headline delta equals the difference of the two card values at every whole minute  (0–105 min)
+PASS  status badge says 'Above 45 °C charge limit' exactly when the card reads above 45.0 °C  (reference first above 45.0 °C at 53 min)
+PASS  shared legend: each pack's marker sits at (T − tmin) / 15 of the bar width
+PASS  highest current-design card value equals the Peak cell temperature KPI  (card 40.1 °C at 71.3 min, KPI 40.1 °C)
+PASS  highest reference card value equals its engine peak  (card 46.8 °C, engine 46.8 °C)
+PASS  hottest cell (hover value) at the peak equals the reported hotspot  (3D 41.1 °C, hotspot KPI 41.1 °C)
+PASS  pinned hotspot label equals the hottest cell's hover value on both packs  (labels 48.5 / 41.1 °C, hottest 48.5 / 41.1 °C)
+PASS  same temperature gives the same colour on both packs (t = 0)  (#2b6cb0 vs #2b6cb0)
+PASS  no cell glows white (glow stays in the legend colour)
+PASS  rendered cell colour matches the legend colour (max channel error ≤ 25 of 255)  (worst 19 at 75 min (A): legend rgb(241,149,14) vs rendered rgb(238,154,33))
+PASS  no cells hidden by cards or controls at 1440 px
+PASS  no cells hidden by cards or controls at 1280 px
+PASS  no cells hidden by cards or controls at 1084 px
+PASS  no cells hidden in full screen
+PASS  paused or seeked frames do not animate (pulse and particles frozen)
+PASS  shared legend has ticks every 5 K from tmin and marks the charge limit at (limit − tmin) / 15  (ticks 35/40/45/50, limit at 66.6667%)
+PASS  default playback speed is ½×
+PASS  a full run plays in about 45 s at the default speed  (44.9 s (headless frame timing))
+PASS  scrubber markers come from engine results (limit crossing, first regen block, both run ends)  (A:cross@53.0, A:block@53.3, A:end@102.8, B:end@104.8)
+PASS  caption shows when playback passes a marker  (53 min · Passive sealed goes above the 45 °C charge limit)
+PASS  chart cursors follow the 3D playhead  (52.992437500349055, 52.992437500349055)
+PASS  landing headline uses the run results (peak delta = KPI delta, range)  (Sealed + Al plate: 6.7 K cooler than Passive sealed (Baseline) at peak · no failed checks · ~62 km range)
+PASS  comparison strip: peak and pass/fail from each design's run  (baseline 46.8 warn, option_a 37.3 fail, option_b 37.4 fail, option_c 40.1 pass)
+PASS  checks summary counts equal the grouped rows, every status has an icon and text  (fail 0, warn 1, pass 14, not_verifiable 4)
+PASS  re-running the active scenario keeps the selected design  (option_a, ran forced_air)
+PASS  first visit to a scenario shows the auto-select note with a way back  (Auto-selected LFP passive (B): the recommended design for this scenario (ranking in 2 · Why this design). Pick any other)
+PASS  returning to a scenario restores the design the user had there
+PASS  no browser console errors
+
+28/28 acceptance checks passed
+
+______________________ test_browser_demo_lab_final_build _______________________
+----------------------------- Captured stdout call -----------------------------
+PASS  KPI count-up ends on the exact engine value  (40.1 °C)
+PASS  dashboard gauges follow the playhead (SOC and cell temperature = engine values at t)  ({"g":49,"soc":49,"gT":39.8,"card":39.8})
+PASS  live heat map hotspot equals the 3D hotspot label  (40.8 vs 40.8)
+PASS  energy Sankey uses the engine totals  (1872.4700632656827)
+PASS  what-if ambient slider re-runs the mission and the numbers change  (40.1 → 47.1 °C)
+PASS  camera presets Top / Side / Hotspot move the camera
+PASS  cutaway clipping plane reveals inner cells
+PASS  exploded view shows the five part labels (cells, busbars, plate, BMS, enclosure)
+PASS  live sensor tags show the 4 thermistor readings with a line to the hottest cell  (T1 40.8 °C, T2 40.5 °C, T3 38.7 °C, T4 38.5 °C)
+PASS  busbar current flow reverses and turns green during regen
+PASS  heat-flow intensity follows the engine heat removal
+PASS  glow above the charge limit stays in the legend colour  (111 cells glowing)
+PASS  wipe compare: one pack, reference colours left of the handle
+PASS  declared parallel protection: every strip run passes it and the headline says 'passes all checks'  (Sealed + Al plate: 6.7 K cooler than Passive sealed (Baseline) at peak · passes all checks · ~62 km range)
+PASS  case picker lists every registered case, featured first and selected  (featured, hot_weather, dcir_sweep, bms_protection, solar_nmc_lfp)
+PASS  Demo Lab case 'featured': Reset → Run works end to end  (3 runs, 3 packs, 1.0 s)
+PASS  'featured': scrubber event markers match the events table times
+PASS  Demo Lab case 'hot_weather': Reset → Run works end to end  (3 runs, 3 packs, 0.9 s)
+PASS  'hot_weather': scrubber event markers match the events table times
+PASS  Demo Lab case 'dcir_sweep': Reset → Run works end to end  (12 runs, 2 packs, 3.7 s)
+PASS  'dcir_sweep': scrubber event markers match the events table times
+PASS  Demo Lab case 'bms_protection': Reset → Run works end to end  (3 runs, 3 packs, 0.7 s)
+PASS  'bms_protection': scrubber event markers match the events table times
+PASS  Demo Lab case 'solar_nmc_lfp': Reset → Run works end to end  (2 runs, 2 packs, 1.2 s)
+PASS  'solar_nmc_lfp': scrubber event markers match the events table times
+PASS  engine-busy loading indicator appears while the engine runs
+PASS  three packs side by side: Passive sealed, Open forced air, Sealed + Al plate  (Passive sealed, Open forced air, Sealed + Al plate)
+PASS  three-pack legend markers at (T − 35) / 15 for every pack
+PASS  colour vs temperature consistent across the three packs
+PASS  three-pack view: no cells hidden at 1440 px  (0)
+PASS  three-pack view: no cells hidden at 1280 px  (0)
+PASS  three-pack view: no cells hidden at 1084 px  (0)
+PASS  three-pack view: no cells hidden in full screen  ({"fs":true,"hid":0})
+PASS  comparison: best value per row highlighted (peak row → lowest engine peak)  (col 1)
+PASS  feasibility shown as icon + text  (⚠ Passes with warnings | ✗ Fails | ✓ Passes)
+PASS  radar: three designs on six normalised axes
+PASS  decision text is deterministic (same inputs → same text, new run ID)
+PASS  decision text names the Baseline warning as specified
+PASS  Demo Lab ambient override changes the numbers and the decision text  (Recommended: Sealed + Al plate (C). It passes with warnings (it exceeds the 45 °C charge l)
+PASS  Demo Lab animations stop when paused or seeked (pixel-identical frames)
+PASS  play / pause / replay / speed controls work
+PASS  screenshot is a PNG of the 3D view with the legend strip  (718 px vs canvas 648)
+PASS  record clip produces a WebM via MediaRecorder  (44771 bytes)
+PASS  export .json downloads  (volttwin_demo_featured_f43b44dff3ac.json)
+PASS  exported JSON has run ID, results and decision
+PASS  export .csv downloads  (volttwin_demo_featured_f43b44dff3ac.csv)
+PASS  export .png downloads  (volttwin_demo_featured_f43b44dff3ac.png)
+PASS  one-page PDF summary (print stylesheet)  (1 page(s), 228058 bytes)
+PASS  Open in full configurator loads the case inputs and the recommended design
+PASS  the sidebar design never changed during Demo Lab runs
+PASS  projector mode toggles and is remembered
+PASS  guided demo: about 60 s, starts on the landing headline, Skip advances, Exit closes  (60 s)
+PASS  works offline: no request left the local machine
+PASS  no browser console errors
+
+54/54 Demo Lab and final-build checks passed
+
 =========================== short test summary info ============================
 PASSED tests/test_ageing_rules_api.py::test_wang_reproduces_blueprint_table
 PASSED tests/test_ageing_rules_api.py::test_wang_inverse_consistency
@@ -78,6 +159,8 @@ PASSED tests/test_ageing_rules_api.py::test_api_health_and_cells
 PASSED tests/test_ageing_rules_api.py::test_api_pack_size
 PASSED tests/test_ageing_rules_api.py::test_api_simulate_stop_reason
 PASSED tests/test_ageing_rules_api.py::test_api_ageing_check_evaluate_round1
+PASSED tests/test_doc_numbers.py::test_docs_quote_current_engine_numbers
+PASSED tests/test_doc_numbers.py::test_docs_have_marked_numbers
 PASSED tests/test_ecm_thermal.py::test_discharge_sign_convention
 PASSED tests/test_ecm_thermal.py::test_charge_sign_convention
 PASSED tests/test_ecm_thermal.py::test_irreversible_heat_positive_both_directions
@@ -102,6 +185,14 @@ PASSED tests/test_ecm_thermal.py::test_bad_inputs[kw0]
 PASSED tests/test_ecm_thermal.py::test_bad_inputs[kw1]
 PASSED tests/test_ecm_thermal.py::test_bad_inputs[kw2]
 PASSED tests/test_ecm_thermal.py::test_lfp_runs_and_delivers_rated_energy
+PASSED tests/test_final.py::test_parallel_protection_declaration_reaches_every_entry_point
+PASSED tests/test_final.py::test_presets_and_designs_are_served_by_the_backend
+PASSED tests/test_final.py::test_case_registry_featured_first_and_data_only
+PASSED tests/test_final.py::test_demo_run_featured_contents_and_decision
+PASSED tests/test_final.py::test_demo_inputs_change_numbers_and_decision
+PASSED tests/test_final.py::test_demo_stream_reports_progress_then_result
+PASSED tests/test_final.py::test_demo_extra_cases
+PASSED tests/test_final.py::test_cost_assumptions_are_labelled
 PASSED tests/test_pack_sizing.py::test_reference_13s9p_50e_matches_hand_calc
 PASSED tests/test_pack_sizing.py::test_staggered_geometry_matches_blueprint
 PASSED tests/test_pack_sizing.py::test_blueprint_variant_with_its_assumptions
@@ -111,6 +202,7 @@ PASSED tests/test_pack_sizing.py::test_datasheet_values_are_labelled
 PASSED tests/test_pack_sizing.py::test_invalid_design_rejected[0-9-2.0]
 PASSED tests/test_pack_sizing.py::test_invalid_design_rejected[13-0-2.0]
 PASSED tests/test_pack_sizing.py::test_invalid_design_rejected[13-9--1.0]
+PASSED tests/test_pack_sizing.py::test_full_window_usable_equals_nameplate
 PASSED tests/test_stage2.py::test_rest_segment_curtails_charge_and_continues
 PASSED tests/test_stage2.py::test_rest_segment_sheds_load_at_v_min
 PASSED tests/test_stage2.py::test_hot_regen_is_blocked_not_a_trip
@@ -130,6 +222,8 @@ PASSED tests/test_stage2.py::test_heat_benchmark_numbers
 PASSED tests/test_stage2.py::test_reconcile_tables
 PASSED tests/test_stage2.py::test_api_stage2_endpoints
 PASSED tests/test_stage2.py::test_browser_e2e_both_presets
+PASSED tests/test_stage2.py::test_browser_acceptance_3d
+PASSED tests/test_stage2.py::test_browser_demo_lab_final_build
 PASSED tests/test_stage3.py::test_charge_tests_reported_for_both_missions
 PASSED tests/test_stage3.py::test_charge_finding_fails_when_standard_charge_overheats
 PASSED tests/test_stage3.py::test_dudt_scale_zero_removes_entropic_heat
@@ -151,4 +245,4 @@ PASSED tests/test_validation_scenarios.py::test_s6_invalid_configs_rejected[kw2-
 PASSED tests/test_validation_scenarios.py::test_s6_invalid_configs_rejected[kw3-DISCHARGE_CURRENT]
 PASSED tests/test_validation_scenarios.py::test_s6_valid_reference_not_rejected
 PASSED tests/test_validation_scenarios.py::test_s6_overcurrent_rejected_by_simulator
-============================= 88 passed in 22.61s ==============================
+EXIT 0

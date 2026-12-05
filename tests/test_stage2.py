@@ -223,3 +223,8 @@ def test_browser_e2e_both_presets(ui_server):
 def test_browser_acceptance_3d(ui_server):
     """3D playback and design-selection acceptance checks (headline, badges, colours, overlap, determinism)."""
     _node("tests/e2e/acceptance_3d.cjs", ui_server, 600)
+
+
+def test_browser_demo_lab_final_build(ui_server):
+    """Final-build acceptance: Demo Lab Reset/Run for every case, three-pack 3D, 3D features, visuals, presentation, WP0, offline."""
+    _node("tests/e2e/demo_lab.cjs", ui_server, 900)

@@ -74,7 +74,7 @@
   /** Energy Sankey (SVG) from engine totals. Left: chemical (OCV) energy -> delivered + I2R losses (one scale).
    *  Right: heat generated (incl. entropic) -> to ambient + stored in the cells (its own scale, labelled). */
   function sankey(el, e, fmt) {
-    const W = 820, H = 210, y0 = 34, k = 130 / Math.max(e.chemical_wh, 1), kh = 130 / Math.max(e.heat_generated_wh, 1);
+    const W = 820, H = 236, y0 = 34, k = 130 / Math.max(e.chemical_wh, 1), kh = 130 / Math.max(e.heat_generated_wh, 1);
     const th = v => Math.max(2, v);
     const band = (x0, ya, x1, yb, t, cls, title) => `<path d="M${x0},${ya} C${(x0 + x1) / 2},${ya} ${(x0 + x1) / 2},${yb} ${x1},${yb} L${x1},${yb + t} C${(x0 + x1) / 2},${yb + t} ${(x0 + x1) / 2},${ya + t} ${x0},${ya + t} Z" class="${cls}"><title>${esc(title)}</title></path>`;
     const tChem = th(e.chemical_wh * k), tDel = th(e.delivered_wh * k), tOhm = th(e.ohmic_loss_wh * k), tPol = th(e.polarization_loss_wh * k);
@@ -98,8 +98,9 @@
     svg += `<rect x="${xc - 10}" y="${y0}" width="10" height="${tGen}" class="sk-heat"/>`;
     svg += band(xc, y0, xd, y0, tAmb, "sk-ambb", `To ambient ${fmt(e.heat_to_ambient_wh)} Wh`);
     svg += band(xc, y0 + tAmb, xd, y0 + tAmb + 14, tSto, "sk-stob", `Stored in the cells ${fmt(e.heat_stored_wh)} Wh`);
-    svg += `<text x="${xc - 14}" y="${y0 + tGen + 16}" class="sk-l" text-anchor="start">Heat generated ${fmt(e.heat_generated_wh)} Wh</text>`;
-    svg += `<text x="${xc - 14}" y="${y0 + tGen + 30}" class="sk-s">incl. entropic ${fmt(e.reversible_heat_wh)} Wh</text>`;
+    const yG = Math.max(y0 + tGen, y0 + tAmb + 14 + tSto) + 20;
+    svg += `<text x="${xc - 14}" y="${yG}" class="sk-l" text-anchor="start">Heat generated ${fmt(e.heat_generated_wh)} Wh</text>`;
+    svg += `<text x="${xc - 14}" y="${yG + 14}" class="sk-s">incl. entropic ${fmt(e.reversible_heat_wh)} Wh</text>`;
     svg += `<text x="${xd + 6}" y="${y0 + 14}" class="sk-l">To ambient</text><text x="${xd + 6}" y="${y0 + 28}" class="sk-v">${fmt(e.heat_to_ambient_wh)} Wh</text>`;
     svg += `<text x="${xd + 6}" y="${y0 + tAmb + 14 + tSto / 2 + 4}" class="sk-l">Stored in cells ${fmt(e.heat_stored_wh)} Wh</text>`;
     svg += `</svg>`;
@@ -128,8 +129,8 @@
     ctx.beginPath(); ctx.moveTo(cx + 2, wy - 30); ctx.lineTo(cx + 34, wy - 30); ctx.stroke();  // seat
     // battery pack under the floorboard
     ctx.fillStyle = packColor; ctx.fillRect(cx + 22, wy - 20, 48, 9); ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.strokeRect(cx + 22, wy - 20, 48, 9);
-    ctx.fillStyle = muted; ctx.font = "10px system-ui"; ctx.textAlign = "left";
-    ctx.fillText("pack", cx + 30, wy - 24);
+    ctx.fillStyle = muted; ctx.font = "10px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("pack", cx + 46, wy + 4);
     ctx.textAlign = "right"; ctx.fillStyle = regen ? cssVar("--ok") : ink; ctx.font = "600 11px system-ui";
     ctx.fillText(`${regen ? "regen " : ""}${Math.abs(powerW) >= 1000 ? (powerW / 1000).toFixed(2) + " kW" : powerW.toFixed(0) + " W"} pack power`, w - 8, 16);
     ctx.font = "10px system-ui"; ctx.fillStyle = muted; ctx.fillText("motion is illustrative (follows pack power; the engine has no speed trace)", w - 8, 30);
