@@ -32,8 +32,9 @@
     cost_per_kwh: "Cost per kWh", served_fraction: "Load served" };
 
   const S = {
-    preset: "e2w_discharge", cells: {}, presets: {}, cooling: {}, designs: null,
+    preset: null, cells: {}, presets: {}, cooling: {}, designs: null,
     lastRun: null, lastCompare: null, sensors: null, custom: [], weights: {}, cost: null,
+    chosen: {},  // design last used in each scenario; restored when the user comes back to it
   };
 
   // ------------------------------------------------------------------ helpers
@@ -86,11 +87,35 @@
     await runMission();
   }
 
+  const DESIGN_FIELDS = ["cell", "series", "parallel", "cooling", "layout", "gap"];
+  function currentDesignFields() { const o = {}; DESIGN_FIELDS.forEach(id => { o[id] = $(id).value; }); return o; }
+  function designLabelOf(o) {
+    const k = matchDesign({ cell: o.cell, series: +o.series, parallel: +o.parallel, cooling: o.cooling });
+    return k === "custom" ? `custom ${o.series}S${o.parallel}P (${o.cooling})` : S.designs.designs[k].label.split(":")[0];
+  }
+  // The design only changes when the user picks one. A scenario visited for the first time opens on its
+  // recommended design, and the sidebar says so and offers the previous design back.
   function applyPreset(p) {
+    const prev = S.preset && $("cell").value ? currentDesignFields() : null;
+    if (prev && S.preset) S.chosen[S.preset] = prev;
     S.preset = p;
     document.querySelectorAll(".seg").forEach(b => b.classList.toggle("active", b.dataset.preset === p));
-    const d = PRESET_DEFAULTS[p];
-    $("cell").value = d.cell; $("series").value = d.series; $("parallel").value = d.parallel; $("cooling").value = d.cooling;
+    const d = PRESET_DEFAULTS[p], keep = S.chosen[p];
+    if (keep) {
+      DESIGN_FIELDS.forEach(id => { $(id).value = keep[id]; });
+      $("auto-note").hidden = true;
+    } else {
+      $("cell").value = d.cell; $("series").value = d.series; $("parallel").value = d.parallel; $("cooling").value = d.cooling;
+      const name = designLabelOf(currentDesignFields());
+      const back = prev && designLabelOf(prev) !== name ? prev : null;
+      $("auto-note").hidden = false;
+      $("auto-note").innerHTML = `<b>Auto-selected ${esc(name)}</b>: the recommended design for this scenario (ranking in 2 · Why this design). Pick any other design above.`
+        + (back ? ` <button type="button" class="linkbtn" id="auto-back">Use ${esc(designLabelOf(back))} instead</button>` : "");
+      if (back) $("auto-back").addEventListener("click", async () => {
+        DESIGN_FIELDS.forEach(id => { $(id).value = back[id]; }); $("auto-note").hidden = true;
+        S.sensors = null; syncDesignSelect(); renderCellParams(); refreshSizing(); await runMission();
+      });
+    }
     $("ambient").value = ""; $("ambient").placeholder = `${S.presets[p].ambient_c} (preset)`;
     $("preset-desc").textContent = S.presets[p].description;
     S.sensors = null; S.weights = { ...S.designs.weights[S.presets[p].mission] };
@@ -122,15 +147,21 @@
   }
 
   function bindUI() {
+    DESIGN_FIELDS.forEach(id => $(id).addEventListener("input", () => { $("auto-note").hidden = true; }));
     $("design").addEventListener("change", async () => {
       const d = S.designs.designs[$("design").value]; if (!d) return;
+      $("auto-note").hidden = true;
       $("cell").value = d.cell; $("series").value = d.series; $("parallel").value = d.parallel; $("cooling").value = d.cooling;
       S.sensors = null; renderCellParams(); refreshSizing(); await runMission();
     });
     ["cell", "series", "parallel", "cooling"].forEach(id => $(id).addEventListener("input", syncDesignSelect));
     $("show-tags").addEventListener("change", e => $("sizing").classList.toggle("tags", e.target.checked));
     $("vi-detail").addEventListener("toggle", () => { if ($("vi-detail").open && S.lastRun) renderCharts(S.lastRun); });
-    document.querySelectorAll(".seg").forEach(b => b.addEventListener("click", async () => { applyPreset(b.dataset.preset); await runMission(); }));
+    // Re-clicking the active scenario only re-runs it; it never resets the design.
+    document.querySelectorAll(".seg").forEach(b => b.addEventListener("click", async () => {
+      if (b.dataset.preset !== S.preset) applyPreset(b.dataset.preset);
+      await runMission();
+    }));
     document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
       document.querySelectorAll(".panel").forEach(x => x.classList.toggle("active", x.id === "panel-" + b.dataset.tab));

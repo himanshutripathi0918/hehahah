@@ -294,3 +294,18 @@ details.adv > summary { margin-bottom: .5rem; }
 @media (max-width: 1300px) { .vt3d .v3-note { display: none; } .vt3d .v3-hud { width: 190px; } .vt3d .v3-hud .row:nth-of-type(n+3) { display: none; } }
 @media (max-width: 760px) { .vt3d .v3-hud { width: calc(50% - 18px); padding: 7px 9px; } .vt3d .v3-hud h4 small, .vt3d .v3-hud .row, .vt3d .v3-hud .soc, .vt3d .v3-hud .scale { display: none; }
   .vt3d .v3-hud .t { font-size: 1.3rem; } .vt3d .v3-delta { top: auto; bottom: 120px; } .vt3d .v3-title span { display: none; } }
+
+.autonote { font-size: .76rem; background: var(--accent-tint); border-radius: 8px; padding: .45rem .6rem; margin: -.2rem 0 .6rem; color: var(--ink); }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Phase 0: compact cards at the outer edges, role tag inside the card */
+.vt3d .v3-hud { width: 196px; padding: 8px 10px; top: 10px; font-size: .74rem; }
+.vt3d .v3-hud[data-side="A"] { left: 10px; } .vt3d .v3-hud[data-side="B"] { right: 10px; }
+.vt3d .v3-hud .role { font-size: .64rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #93a7bd; }
+.vt3d .v3-hud[data-side="B"] .role { color: #5eead4; }
+.vt3d .v3-hud h4 { font-size: .8rem; margin: 1px 0 2px; } .vt3d .v3-hud h4 small { font-size: .66rem; }
+.vt3d .v3-hud .t { font-size: 1.45rem; }
+.vt3d .v3-hud .row { gap: 6px; font-size: .68rem; margin-top: 4px; } .vt3d .v3-hud .row b { margin-left: 2px; }
+.vt3d .v3-hud .st { margin-top: 5px; font-size: .68rem; }
+@media (max-width: 1300px) { .vt3d .v3-hud .row { display: flex; } }
+.vt3d .v3-hud .row span { white-space: nowrap; }

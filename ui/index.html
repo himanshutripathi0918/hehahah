@@ -6,7 +6,7 @@
 <title>VoltTwin | TELIPORT Season 4 — Team OceanX</title>
 <meta name="theme-color" content="#1268B3">
 <link rel="icon" href="public/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=3d-2026-12-05">
+<link rel="stylesheet" href="styles.css?v=p0-2026-12-05">
 </head>
 <body>
 <header class="topbar">
@@ -20,7 +20,7 @@
     </svg>
     <div>
       <h1>VoltTwin <span class="sep" aria-hidden="true">|</span> <span class="event">TELIPORT Season 4 — Team OceanX</span></h1>
-      <p>Virtual battery module twin · 48 V-class, ~2 kWh · Case Study 2 · <span id="ui-version">UI 3D · 5 Dec</span></p>
+      <p>Virtual battery module twin · 48 V-class, ~2 kWh · Case Study 2 · <span id="ui-version">UI 3D · Phase 0</span></p>
     </div>
   </div>
   <div class="mission" role="tablist" aria-label="Mission preset">
@@ -46,6 +46,7 @@
       <label>Design
         <select id="design"></select>
       </label>
+      <p class="autonote" id="auto-note" hidden></p>
       <label>Cell
         <select id="cell"></select>
       </label>
@@ -97,7 +98,7 @@
       <section class="card v3card" id="v3-card">
         <div class="btnrow between"><h3>3D ride playback <span class="muted small">current design vs reference, from this run</span></h3><span class="muted small" id="v3-status"></span></div>
         <div id="v3d"></div>
-        <p class="hint">Cell colours scale each cell's end-of-run 2D-screen temperature along the lumped temperature curve from the engine: illustrative, not CFD. Cooling h values are assumed until bench data exists. Drag to rotate, scroll to zoom, hover a cell, ⛶ for full screen.</p>
+        <p class="hint">Colours are estimated from a simplified (lumped) thermal model, not CFD. Cooling values are assumed until bench data exists. Drag to rotate, scroll to zoom, hover a cell for its temperature.</p>
       </section>
       <div class="charts">
         <figure class="chart"><figcaption>Cell temperature vs limits (°C, lumped)</figcaption><canvas id="c-t"></canvas></figure>
@@ -237,8 +238,8 @@
   </main>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="charts.js?v=3d-2026-12-05"></script>
-<script src="vt3d.bundle.js?v=3d-2026-12-05"></script>
-<script src="app.js?v=3d-2026-12-05"></script>
+<script src="charts.js?v=p0-2026-12-05"></script>
+<script src="vt3d.bundle.js?v=p0-2026-12-05"></script>
+<script src="app.js?v=p0-2026-12-05"></script>
 </body>
 </html>
