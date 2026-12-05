@@ -6,7 +6,8 @@
 <title>VoltTwin | TELIPORT Season 4 — Team OceanX</title>
 <meta name="theme-color" content="#1268B3">
 <link rel="icon" href="public/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=p1-2026-12-05">
+<link rel="stylesheet" href="styles.css?v=final-2026-12-06">
+<link rel="stylesheet" href="print.css?v=final-2026-12-06" media="print">
 </head>
 <body>
 <header class="topbar">
@@ -20,12 +21,16 @@
     </svg>
     <div>
       <h1>VoltTwin <span class="sep" aria-hidden="true">|</span> <span class="event">TELIPORT Season 4 — Team OceanX</span></h1>
-      <p>Virtual battery module twin · 48 V-class, ~2 kWh · Case Study 2 · <span id="ui-version">UI 3D · Phase 1</span></p>
+      <p>Virtual battery module twin · 48 V-class, ~2 kWh · Case Study 2 · <span id="ui-version">UI final</span></p>
     </div>
   </div>
   <div class="mission" role="tablist" aria-label="Mission preset">
     <button class="seg active" data-preset="e2w_discharge" id="preset-e2w">Two-wheeler drive</button>
     <button class="seg" data-preset="solar_storage" id="preset-solar">Solar day (charge + storage)</button>
+  </div>
+  <div class="present">
+    <button id="guided" class="ghost" title="60-second guided tour with captions">▶ Guided demo</button>
+    <button id="projector" class="ghost" aria-pressed="false" title="High contrast, larger type for projectors">◐ Projector</button>
   </div>
   <div class="exports">
     <button id="export-json" class="ghost" title="Download config, results and checks as JSON">Export JSON</button>
@@ -89,6 +94,7 @@
       <button class="tab" data-tab="layout" id="tab-layout">3 · Sensors &amp; heat map</button>
       <button class="tab" data-tab="reqs" id="tab-reqs">4 · Brief &amp; evidence</button>
       <button class="tab" data-tab="assume" id="tab-assume">5 · Assumptions</button>
+      <button class="tab" data-tab="demo" id="tab-demo">6 · Demo Lab</button>
     </nav>
 
     <!-- SIMULATION -->
@@ -97,9 +103,26 @@
       <div class="cstrip" id="cstrip" aria-label="All designs under the same inputs"></div>
       <div class="kpis" id="kpis"></div>
       <section class="card v3card" id="v3-card">
-        <div class="btnrow between"><h3>3D ride playback <span class="muted small">current design vs reference, from this run</span></h3><span class="muted small" id="v3-status"></span></div>
+        <div class="btnrow between"><h3>3D ride playback <span class="muted small">current design vs reference, from this run</span></h3>
+          <label class="whatif" title="Re-runs the mission at this ambient (debounced, cached)">What if ambient <input id="whatif" type="range" min="25" max="45" step="1"> <b id="whatif-v">–</b></label>
+          <span class="muted small" id="v3-status"></span></div>
         <div id="v3d"></div>
         <p class="hint">Colours are estimated from a simplified (lumped) thermal model, not CFD. Cooling values are assumed until bench data exists. Strip under the timeline: pack current of the current design (up = discharge, down = regen), coloured by its cell temperature; thin band = reference design's temperature. The engine's drive cycle is current-based, so there is no speed trace. Diamonds mark engine events; click one to jump there. Drag to rotate, scroll to zoom, hover a cell for its temperature.</p>
+      </section>
+      <section class="card dash" id="dash">
+        <div class="btnrow between"><h3>Ride dashboard <span class="muted small">synced to the 3D playhead</span></h3><span class="muted small" id="dash-t"></span></div>
+        <div class="gauges" id="gauges">
+          <div class="gauge" id="g-soc"></div><div class="gauge" id="g-temp"></div><div class="gauge" id="g-cur"></div><div class="gauge" id="g-pow"></div><div class="gauge" id="g-volt"></div>
+        </div>
+        <p class="hint">No speed gauge: the engine's drive cycle is defined by current, not vehicle speed.</p>
+        <div class="dash-row">
+          <figure class="chart"><figcaption>Scooter context <span class="muted small">illustrative motion</span></figcaption><canvas id="scooter"></canvas></figure>
+          <figure class="chart"><figcaption>Live cell heat map, current design (°C, 2D screen scaled along the lumped curve) <span class="muted small" id="hm-hot"></span></figcaption><canvas id="heatmap"></canvas></figure>
+        </div>
+      </section>
+      <section class="card">
+        <h3>Where the energy goes <span class="muted small">this run, engine totals</span></h3>
+        <div id="sankey"></div>
       </section>
       <div class="charts">
         <figure class="chart"><figcaption>Cell temperature vs limits (°C, lumped)</figcaption><canvas id="c-t"></canvas></figure>
@@ -236,11 +259,61 @@
         </ul>
       </section>
     </section>
+    <!-- DEMO LAB -->
+    <section class="panel" id="panel-demo">
+      <section class="card demo-head">
+        <div class="case-picker mission" id="case-picker" role="tablist" aria-label="Demo case"></div>
+        <div class="demo-grid">
+          <div id="case-card" class="case-card"></div>
+          <div class="demo-side">
+            <div class="btnrow"><button id="demo-run" class="primary">▶ Run demo</button><button id="demo-reset" class="ghost">↺ Reset demo</button></div>
+            <button id="demo-open" class="ghost">Open in full configurator</button>
+            <label class="whatif">Ambient override <input id="demo-amb" type="range" min="25" max="45" step="1"> <b id="demo-amb-v">–</b></label>
+            <ul class="demo-progress" id="demo-progress" aria-live="polite"></ul>
+            <p class="muted small" id="demo-meta"></p>
+          </div>
+        </div>
+      </section>
+      <p class="hint" id="demo-empty">Pick a case and press Run demo. The designs run in parallel on the engine; playback starts when they finish.</p>
+      <div id="demo-results" hidden>
+        <section class="card demo-stage" id="demo-stage">
+          <div id="demo-headline" class="demo-headline"></div>
+          <div id="d3d"></div>
+          <div class="btnrow demo-tools">
+            <button id="demo-shot" class="ghost" title="PNG of the 3D view with the legend">⤓ Screenshot</button>
+            <button id="demo-rec" class="ghost" title="WebM clip of the 3D view (MediaRecorder)">● Record clip</button>
+            <button id="demo-json" class="ghost">Export JSON</button><button id="demo-csv" class="ghost">Export CSV</button>
+            <button id="demo-pdf" class="ghost" title="One-page summary (print to PDF)">One-page PDF</button>
+            <button id="demo-full" class="ghost" title="Full screen demo">⛶ Full screen</button>
+          </div>
+        </section>
+        <div class="charts charts3">
+          <figure class="chart"><figcaption>Cell temperature (°C, lumped)</figcaption><canvas id="dc-t"></canvas></figure>
+          <figure class="chart"><figcaption>State of charge (%)</figcaption><canvas id="dc-soc"></canvas></figure>
+          <figure class="chart"><figcaption>Pack current (A) · + discharge / − regen</figcaption><canvas id="dc-i"></canvas></figure>
+        </div>
+        <section class="card" id="demo-sweep-wrap" hidden><h3>Sensitivity to cell resistance</h3><div class="charts" id="demo-sweep"></div></section>
+        <section class="card"><h3>Comparison</h3><div id="demo-table" class="tablewrap"></div></section>
+        <div class="grid2 demo-cmp">
+          <section class="card decision" id="demo-decision"></section>
+          <section class="card"><h3>Trade-off radar <span class="muted small">normalised, outer ring = best of these designs</span></h3><canvas id="demo-radar"></canvas>
+            <p class="hint">Range and load served: value / best. Mass, cost, charge time: best / value. Temperature margin: scaled between the lowest margin − 2 K and the highest. Compliance: share of verifiable checks passed.</p></section>
+        </div>
+        <section class="card" id="demo-events"></section>
+        <section class="card" id="demo-bom"></section>
+      </div>
+    </section>
   </main>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="charts.js?v=p1-2026-12-05"></script>
-<script src="vt3d.bundle.js?v=p1-2026-12-05"></script>
-<script src="app.js?v=p1-2026-12-05"></script>
+<div id="print-sheet" class="print-sheet" aria-hidden="true"></div>
+<div id="busy" class="busy" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="4" y="9" width="29" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="33" y="15.5" width="4" height="9" rx="1.5" fill="currentColor"/><rect class="b1" x="8" y="13" width="5.5" height="14" rx="1.5" fill="currentColor"/><rect class="b2" x="15.75" y="13" width="5.5" height="14" rx="1.5" fill="currentColor"/><rect class="b3" x="23.5" y="13" width="5.5" height="14" rx="1.5" fill="currentColor"/></svg><span>Engine running…</span></div>
+<div id="tour" class="tour" hidden role="dialog" aria-label="Guided demo"><p id="tour-text"></p><div class="tour-bar"><span id="tour-step"></span><i id="tour-prog"></i><button id="tour-skip" class="ghost">Skip ▸</button><button id="tour-exit" class="ghost">✕ Exit</button></div></div>
+<script src="charts.js?v=final-2026-12-06"></script>
+<script src="vt3d.bundle.js?v=final-2026-12-06"></script>
+<script src="visuals.js?v=final-2026-12-06"></script>
+<script src="app.js?v=final-2026-12-06"></script>
+<script src="demolab.js?v=final-2026-12-06"></script>
+<script src="present.js?v=final-2026-12-06"></script>
 </body>
 </html>

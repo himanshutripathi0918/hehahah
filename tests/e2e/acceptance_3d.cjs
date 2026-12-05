@@ -24,7 +24,7 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
     const v = window.VT3D.viewer, q = s => v.root.querySelector(s);
     const card = side => {
       const h = q(`.v3-hud[data-side="${side}"]`);
-      return { t: parseFloat(h.querySelector(".t").textContent), st: h.querySelector(".st").textContent,
+      return { t: parseFloat(h.querySelector(".t").textContent), st: h.querySelector(".st").textContent.replace(/^[✓⚠■] /, ""), icon: h.querySelector(".st").textContent.slice(0, 1),
         marker: parseFloat(q(`.lg-bar i[data-side="${side}"]`).style.left), tmin: v.mods[side === "A" ? 0 : 1].tmin };
     };
     return { A: card("A"), B: card("B"), head: q(".v3-delta b").textContent };
@@ -42,6 +42,7 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
       const above = c.st.startsWith("Above");
       const inside = c.st === "Inside all limits";
       if (!c.st.startsWith("Run done") && (above !== (c.t > 45.0) || (!above && !inside))) badges.push(`${m} min ${k}: ${c.t} °C "${c.st}"`);
+      if (!"✓⚠■".includes(c.icon)) badges.push(`${m} min ${k}: badge has no status icon`);
       const want = Math.max(0, Math.min(100, (c.t - c.tmin) / 15 * 100));
       if (Math.abs(c.marker - want) > 0.01) markers.push(`${m} min ${k}: marker ${c.marker}% vs ${want.toFixed(2)}%`);
     }

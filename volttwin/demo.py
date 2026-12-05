@@ -94,7 +94,7 @@ def _summarise(job: dict, d: dict, r: dict) -> dict:
     if job["sweep_value"] is not None:
         label += f" at {job['sweep_value']:g} mΩ"
     return {
-        "key": job["key"], "design": job["design"], "name": d["name"], "tag": d["tag"], "label": d["label"],
+        "key": job["key"], "design": job["design"], "name": d["name"], "short": d["short"], "tag": d["tag"], "label": d["label"],
         "decision_label": label, "sweep_value": job["sweep_value"], "params": job["params"],
         "class": cls, "class_text": CLASS_TEXT[cls],
         "peak_c": peak, "hotspot_c": r["layout"]["t_hottest_c"], "t_charge_max_c": tchg, "margin_k": tchg - peak,

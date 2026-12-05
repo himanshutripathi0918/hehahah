@@ -56,7 +56,7 @@
   const chip = (cls, text) => `<span class="chip ${cls}">${esc(text)}</span>`;
   const badge = kind => `<span class="badge ${kind}">${esc(kind)}</span>`;
   function download(name, text, type) {
-    const blob = new Blob([text], { type });
+    const blob = text instanceof Blob ? text : new Blob([text], { type });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
@@ -85,6 +85,8 @@
     bindUI();
     applyPreset("e2w_discharge");
     loadReconciliation();
+    syncWhatIf();
+    if (window.VTDemo) window.VTDemo.init();
     await runMission();
   }
 
@@ -117,7 +119,7 @@
         S.sensors = null; syncDesignSelect(); renderCellParams(); refreshSizing(); await runMission();
       });
     }
-    $("ambient").value = ""; $("ambient").placeholder = `${S.presets[p].ambient_c} (preset)`;
+    $("ambient").value = ""; $("ambient").placeholder = `${S.presets[p].ambient_c} (preset)`; syncWhatIf();
     $("preset-desc").textContent = S.presets[p].description;
     S.sensors = null; S.weights = { ...S.designs.weights[S.presets[p].mission] };
     renderDesignSelect(); syncDesignSelect();
@@ -169,6 +171,8 @@
       if (b.dataset.tab === "sim" && S.lastRun) renderCharts(S.lastRun);
       if (b.dataset.tab === "compare" && S.lastCompare) renderCompareBars(S.lastCompare);
       if (b.dataset.tab === "reqs") loadRequirements();
+      if (b.dataset.tab === "demo" && window.VTDemo) window.VTDemo.refresh();
+      if (b.dataset.tab === "sim" && S.lastRun) { renderSankey(S.lastRun); if (window.VT3D && window.VT3D.viewer) updateDash(window.VT3D.viewer.t); }
     }));
     const sizingDeb = debounce(refreshSizing, 200);
     ["cell", "series", "parallel", "layout", "gap", "dcir"].forEach(id => $(id).addEventListener("input", () => {
@@ -221,17 +225,18 @@
   // ------------------------------------------------------------------ mission
   async function runMission() {
     const btn = $("run"); btn.disabled = true; btn.textContent = "Running…";
+    document.body.classList.add("engine-busy");
     try {
       const c = config();
       const body = { ...c, preset: S.preset, thermistors: S.sensors, cost: costPayload() };
-      const r = await api("/mission/run", body);
+      const r = await cachedRun(body);
       S.lastRun = r; S.sensors = r.layout.thermistors.map(t => ({ i: t.i, j: t.j, role: t.role }));
       if (!S.ref || S.ref.forBody !== refBodyKey(r, body)) S.ref = null;
       renderVerdict(r); renderStatus(r); renderCharts(r); renderChecks(r); renderEvents(r); renderLayout(r.layout);
       refreshSizing();
       await loadContext(r, body);
     } catch (e) { toast("Run failed: " + e.message); }
-    finally { btn.disabled = false; btn.textContent = "Run mission"; }
+    finally { btn.disabled = false; btn.textContent = "Run mission"; if (!(window.VTDemo && window.VTDemo.state.busy)) document.body.classList.remove("engine-busy"); }
   }
 
   function stopChip(reason) {
@@ -393,7 +398,8 @@
       if (S.lastRun !== r) return;  // a newer run started meanwhile
       S.others = Object.fromEntries(keys.map((k, i) => [k, runs[i]]));
       S.ref = { key: refKey, run: S.others[refKey], forBody: refBodyKey(r, body) };
-      renderVerdict(r); renderCharts(r); renderStrip(r); render3D(r);
+      renderVerdict(r); renderCharts(r); renderStrip(r); render3D(r); renderSankey(r);
+      if (!S.countedUp) { S.countedUp = true; countUp(); } else window.VoltTwin.countupDone = true;
     } catch (e) { $("v3-status").textContent = "reference run unavailable: " + e.message; }
   }
 
@@ -416,6 +422,7 @@
   // Vertical cursor on every chart at the 3D playhead (run time in minutes).
   function syncCursors(tMin) {
     const r = S.lastRun; if (!r) return;
+    updateDash(tMin);
     const xv = r.sim.stop_time_s > 3 * 3600 ? tMin / 60 : tMin;
     ["c-t", "c-soc", "c-v", "c-i"].forEach(id => C.cursor($(id), xv));
   }
@@ -847,6 +854,83 @@
     download(`volttwin_${S.preset}_comparison.csv`, lines.join("\n"), "text/csv");
   }
 
-  window.VoltTwin = { state: S, runMission, runCompare };
+  // ------------------------------------------------------------------ WP5: dashboard, heat map, scooter, Sankey, what-if
+  const sampleAt = (s, tS) => {  // linear interpolation of every series at run time tS (seconds)
+    const t = s.t_s; let lo = 0, hi = t.length - 1;
+    if (tS <= t[0]) hi = 0; else if (tS >= t[hi]) lo = hi; else { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] < tS) lo = m; else hi = m; } }
+    const fr = hi === lo ? 0 : (tS - t[lo]) / (t[hi] - t[lo]), o = {};
+    for (const k of Object.keys(s)) o[k] = s[k][lo] + (s[k][hi] - s[k][lo]) * fr;
+    return o;
+  };
+  const cumCache = new WeakMap();
+  function cumEnergyWh(s) {  // cumulative |pack power| in Wh, for the illustrative road motion
+    let c = cumCache.get(s); if (c) return c;
+    c = [0]; for (let i = 1; i < s.t_s.length; i++) c.push(c[i - 1] + Math.abs(s.v_pack_v[i] * s.i_pack_a[i]) * (s.t_s[i] - s.t_s[i - 1]) / 3600);
+    cumCache.set(s, c); return c;
+  }
+  function updateDash(tMin) {
+    const r = S.lastRun; if (!r || !window.VTVis || $("panel-sim").offsetParent === null) return;
+    const s = r.sim.series, tS = Math.min(tMin * 60, r.sim.stop_time_s), x = sampleAt(s, tS);
+    const p = S.cells[r.design.cell].params, Sn = r.design.series, tChg = p.t_charge_max_c.value;
+    const tl = Math.round(x.t_cell_c * 10) / 10, imax = Math.max(...s.i_pack_a.map(Math.abs));
+    const pw = x.v_pack_v * x.i_pack_a, pmax = Math.max(...s.i_pack_a.map((v, i) => Math.abs(v * s.v_pack_v[i])));
+    const rampCss = window.VT3D ? window.VT3D.rampCss : () => "#888", tmin = Math.min(35, Math.floor(r.preset.ambient_c));
+    VTVis.gauge($("g-soc"), { label: "State of charge", unit: "%", min: 0, max: 100, value: x.soc * 100, digits: 0, marks: [{ v: 10, label: "10 % DoD floor" }] });
+    VTVis.gauge($("g-temp"), { label: "Cell temperature", unit: "°C", min: tmin, max: tmin + 25, value: tl, color: rampCss((tl - tmin) / 15), marks: [{ v: tChg, label: `${tChg} °C charge limit` }, { v: p.t_dis_max_c.value, label: "discharge limit" }] });
+    VTVis.gauge($("g-cur"), { label: x.i_pack_a < 0 ? "Pack current (regen)" : "Pack current", unit: "A", min: -imax * 0.4, max: imax, value: x.i_pack_a, color: x.i_pack_a < 0 ? "var(--ok)" : undefined, marks: [{ v: 0, label: "0 A" }] });
+    VTVis.gauge($("g-pow"), { label: "Pack power", unit: "kW", min: -pmax * 0.4 / 1000, max: pmax / 1000, value: pw / 1000, digits: 2, color: pw < 0 ? "var(--ok)" : undefined, marks: [{ v: 0, label: "0 kW" }] });
+    VTVis.gauge($("g-volt"), { label: "Pack voltage", unit: "V", min: Sn * p.v_min.value, max: Sn * p.v_max.value, value: x.v_pack_v, marks: [] });
+    $("dash-t").textContent = `t = ${r.sim.stop_time_s > 3 * 3600 ? f(tS / 3600, 2) + " h" : f(tS / 60, 1) + " min"}`;
+    // heat map: the same scaling the 3D view uses (engine 2D-screen end temperatures along the lumped curve)
+    const amb = r.preset.ambient_c, den = r.sim.summary.t_cell_peak_c - amb, frac = Math.abs(den) < 0.05 ? 1 : (tl - amb) / den;
+    const cells = r.layout.cells.map(c => ({ i: c.i, j: c.j, t: amb + (c.t_c - amb) * frac }));
+    const hot = VTVis.heatmap($("heatmap"), cells, tmin, tChg, rampCss);
+    $("hm-hot").textContent = `hotspot ${hot.t.toFixed(1)} °C · group ${hot.i + 1}, cell ${hot.j + 1}`;
+    $("heatmap").dataset.hot = hot.t.toFixed(1);
+    const cum = cumEnergyWh(s), ci = sampleAt({ t_s: s.t_s, c: cum }, tS).c;
+    VTVis.scooter($("scooter"), { roadOffset: ci * 40, powerW: pw, packColor: rampCss((tl - tmin) / 15), regen: x.i_pack_a < 0 });
+  }
+  function renderSankey(r) { if (window.VTVis && r.energy) VTVis.sankey($("sankey"), r.energy, v => Number(v).toLocaleString("en-IN", { maximumFractionDigits: v < 100 ? 1 : 0 })); }
+  function syncWhatIf() {
+    if (!S.preset || !S.presets[S.preset]) return;
+    const a = $("ambient").value.trim() === "" ? S.presets[S.preset].ambient_c : +$("ambient").value;
+    $("whatif").value = Math.max(25, Math.min(45, a)); $("whatif-v").textContent = `${a} °C`;
+  }
+  const whatIfRun = debounce(() => runMission(), 400);
+  $("whatif").addEventListener("input", e => { $("ambient").value = e.target.value; $("whatif-v").textContent = `${e.target.value} °C`; whatIfRun(); });
+  $("ambient").addEventListener("change", syncWhatIf);
+  // KPI count-up on first load: the final text is exactly the engine value
+  function countUp() {
+    const els = [...document.querySelectorAll("#kpis .kpi > b")], t0 = performance.now(), D = 700;
+    const parts = els.map(el => { const txt = el.textContent, m = txt.match(/-?[\d,]+(\.\d+)?/); return { el, txt, m }; }).filter(p => p.m);
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { window.VoltTwin.countupDone = true; return; }
+    const step = now => {
+      const u = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - u, 3);
+      parts.forEach(({ el, txt, m }) => {
+        if (!el.isConnected) return;
+        const v = parseFloat(m[0].replace(/,/g, "")), dec = (m[1] || "").length ? m[1].length - 1 : 0;
+        const cur = u >= 1 ? m[0] : (v * e).toLocaleString(m[0].includes(",") ? "en-IN" : "en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: m[0].includes(",") });
+        el.textContent = txt.slice(0, m.index) + cur + txt.slice(m.index + m[0].length);
+      });
+      if (u < 1) requestAnimationFrame(step); else window.VoltTwin.countupDone = true;
+    };
+    requestAnimationFrame(step);
+  }
+
+  // Demo Lab -> sidebar configurator: the case's inputs and its recommended (or last) design, then run
+  async function openConfigurator(c, designKey) {
+    const D = window.VTDemo && window.VTDemo.state, params = (D && D.result && D.result.case.id === c.id) ? D.result.params : c.params;
+    if (c.preset !== S.preset) applyPreset(c.preset);
+    const k = (designKey || c.designs[c.designs.length - 1]).split("@")[0], d = S.designs.designs[k];
+    $("cell").value = d.cell; $("series").value = d.series; $("parallel").value = d.parallel; $("cooling").value = d.cooling;
+    $("ambient").value = params.ambient_c ?? ""; $("dcir").value = params.dcir_mohm ?? ""; $("app").checked = !!params.active_parallel_protection;
+    $("adv").open = true; $("auto-note").hidden = true; S.sensors = null;
+    syncDesignSelect(); syncWhatIf(); renderCellParams(); refreshSizing();
+    document.querySelector('.tab[data-tab="sim"]').click();
+    await runMission();
+  }
+
+  window.VoltTwin = { state: S, runMission, runCompare, api, esc, f, toast, download, openConfigurator, stopText,
+    coolShort: k => COOL_SHORT[k] || k, updateDash, countupDone: false };
   init().catch(e => toast("Startup failed: " + e.message));
 })();
