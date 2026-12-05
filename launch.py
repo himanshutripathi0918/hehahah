@@ -30,6 +30,12 @@ def main():
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if s.connect_ex((a.host if a.host != "0.0.0.0" else "127.0.0.1", a.port)) == 0:
+            sys.exit(f"\nPort {a.port} is already in use, probably by an older VoltTwin window that is still running.\n"
+                     f"Close that terminal window (or press Ctrl+C in it), then run this again, or start on another port:\n"
+                     f"  python3 launch.py --port 8080")
     ensure_deps()
     sys.path.insert(0, str(ROOT))
     import uvicorn  # noqa: E402
