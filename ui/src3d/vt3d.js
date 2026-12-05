@@ -12,7 +12,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 export const RAMP_STOPS = [[0, '#2b6cb0'], [0.3, '#14b8a6'], [0.55, '#eab308'], [0.75, '#f97316'], [1, '#ef4444']];
 const RAMP = RAMP_STOPS.map(([u, h]) => [u, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)]);
 const EMISSIVE = 0.62;  // share of each cell's colour that does not depend on lighting (tuned so lit faces match the legend)
-const PLAY_SECONDS = 17;  // a whole run plays in about 17 s at 1x
+const PLAY_SECONDS = 22.5;  // a whole run plays in 22.5 s at 1x, 45 s at the default 1/2x
 
 // legend colour for u in 0..1, set as sRGB (three converts to linear internally; output is sRGB again)
 function rampColor(u, out) {
@@ -26,26 +26,63 @@ const HTML = `
 <div class="v3-stage"></div>
 <div class="v3-tip"></div>
 <div class="v3-delta"><b>–</b><span>current vs reference, right now</span></div>
+<div class="v3-legend" aria-label="Temperature colour scale"><div class="lg-bar"></div><div class="lg-ticks"></div></div>
 <aside class="v3-hud" data-side="A"></aside>
 <aside class="v3-hud" data-side="B"></aside>
 <div class="v3-bar">
-  <button class="v3-play" type="button">▶ Play</button>
-  <span class="v3-clock">0:00</span>
-  <input class="v3-scrub" type="range" min="0" step="0.01" value="0" aria-label="Run time">
-  <span class="v3-sp"><button type="button" data-sp="0.5">½×</button><button type="button" data-sp="1" class="on">1×</button><button type="button" data-sp="3">3×</button></span>
-  <label>Exploded <input class="v3-ex" type="range" min="0" max="1" step="0.01" value="0"></label>
-  <label><input class="v3-spin" type="checkbox"> Rotate</label>
-  <button class="v3-full" type="button" title="Full screen">⛶</button>
+  <div class="v3-ctl">
+    <button class="v3-play" type="button">▶ Play</button>
+    <span class="v3-clock">0:00</span>
+    <span class="v3-sp"><button type="button" data-sp="0.5" class="on">½×</button><button type="button" data-sp="1">1×</button><button type="button" data-sp="3">3×</button></span>
+    <label>Exploded <input class="v3-ex" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label><input class="v3-spin" type="checkbox"> Rotate</label>
+    <button class="v3-full" type="button" title="Full screen">⛶</button>
+  </div>
+  <div class="v3-tl">
+    <div class="v3-mks"></div>
+    <input class="v3-scrub" type="range" min="0" step="0.01" value="0" aria-label="Run time">
+    <div class="v3-stripw"><canvas class="v3-strip" aria-label="Drive cycle: pack current coloured by cell temperature"></canvas><i class="v3-ph"></i></div>
+  </div>
+  <p class="v3-cap" aria-live="polite"></p>
 </div>
 <p class="v3-note">Colours are estimated from a simplified (lumped) thermal model, not CFD. Cooling values are assumed until bench data exists. Drag to rotate, scroll to zoom, hover a cell for its temperature.</p>`;
 
 function hudHTML(m) {
   return `<div class="role">${m.side === 'B' ? 'Current' : 'Reference'}</div>
-  <h4>${esc(m.name)}<small>${esc(m.sub)}</small></h4><div class="t">–</div>
-  <div class="ramp"><u style="left:${m.limPct}%"></u><i></i></div>
-  <div class="scale"><span>${m.tmin}</span><span>${m.tChg} limit</span><span>${m.tmin + 15} °C</span></div>
+  <h4>${esc(m.name)} <span class="tag">${esc(m.tag)}</span><small>${esc(m.sub)}</small></h4><div class="t">–</div>
   <div class="row"><span>SOC <b class="socv">–</b></span><span>${m.blockedShort} <b class="blk">0</b></span><span>${m.mass.toFixed(1)} kg</span></div>
   <span class="st ok">Inside all limits</span>`;
+}
+
+// One colour scale for both packs: ticks every 5 K, the charge limit(s) marked, one marker per pack.
+function legendHTML(A, B) {
+  const tmin = A.tmin, pct = t => Math.max(0, Math.min(100, (t - tmin) / 15 * 100));
+  const lims = [...new Set([A.tChg, B.tChg])];
+  return {
+    bar: lims.map(l => `<u style="left:${pct(l)}%"></u>`).join('') +
+      [A, B].map(m => `<i data-side="${m.side}" title="${esc(m.name)}"><em>${esc(m.tag)}</em></i>`).join(''),
+    ticks: [0, 5, 10, 15].map(d => `<span style="left:${pct(tmin + d)}%">${tmin + d}${d === 15 ? ' °C' : ''}</span>`).join('') +
+      lims.map(l => `<b style="left:${pct(l)}%">${l} °C charge limit</b>`).join(''),
+  };
+}
+// Playback markers from engine results: limit crossing (from the shown card value), first regen/charge block, run end + stop reason.
+function buildMarkers(mods, e2w) {
+  const out = [];
+  for (const m of mods) {
+    const thr = m.tChg + 0.05;  // card shows round(T,1); it reads above the limit from T >= limit + 0.05
+    for (let k = 1; k < m.ts.length; k++) {
+      const a = m.ts[k - 1], b = m.ts[k];
+      if (a[1] < thr && b[1] >= thr) {
+        out.push({ t: a[0] + (thr - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), kind: 'cross', side: m.side,
+          text: `${m.name} goes above the ${m.tChg} °C charge limit` }); break;
+      }
+      if (k === 1 && a[1] >= thr) { out.push({ t: 0, kind: 'cross', side: m.side, text: `${m.name} starts above the ${m.tChg} °C charge limit` }); break; }
+    }
+    if (m.events.length) out.push({ t: m.events[0], kind: 'block', side: m.side,
+      text: `BMS blocks ${e2w ? 'regen' : 'charging'} on ${m.name} (${m.events.length}× in this run)` });
+    out.push({ t: m.stop, kind: 'end', side: m.side, text: `${m.name} run ends: ${m.stopText}` });
+  }
+  return out.sort((a, b) => a.t - b.t);
 }
 
 class Viewer {
@@ -74,7 +111,7 @@ class Viewer {
       nickel: new THREE.MeshStandardMaterial({ color: 0xd08a4e, metalness: 0.6, roughness: 0.4 }),
       floor: new THREE.MeshStandardMaterial({ color: 0x2a3644, roughness: 0.8 }),
     };
-    this.mods = []; this.t = 0; this.playing = false; this.speed = 1; this.explode = 0; this.intro = 1;
+    this.mods = []; this.t = 0; this.playing = false; this.speed = 0.5; this.markers = []; this.onTime = null; this.explode = 0; this.intro = 1;
     this.visible = true; this.clock = 0; this.tmpC = new THREE.Color();
     this.reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.P1 = new THREE.Vector3(0, 560, 980); this.P0 = new THREE.Vector3(0, 1500, 1900);
@@ -172,8 +209,9 @@ class Viewer {
     const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: m.plate ? 0x5eead4 : 0xfb923c, size: 3.2, transparent: true, opacity: 0, depthWrite: false }));
     root.add(pts);
     const mk = (cls, html, x, y, z) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; const o = new CSS2DObject(d); o.position.set(x, y, z); root.add(o); return d; };
-    const flash = mk('v3-flash', `${esc(m.blockedFlash)} · above ${m.tChg} °C`, 0, H + 14, 0);
-    return Object.assign(m, { root, parts, cells, ths, pts, pp, seeds, flash, CH, L, W, side, lastFlash: -99 });
+    const flash = mk('v3-flash', `${esc(m.blockedFlash)} · above ${m.tChg} °C`, 0, H + 75, 0);
+    const hotEl = mk('v3-hot', '', 0, 0, 0), hotObj = root.children[root.children.length - 1];
+    return Object.assign(m, { root, parts, cells, ths, pts, pp, seeds, flash, hotEl, hotObj, CH, L, W, side, lastFlash: -99 });
   }
 
   show(payload) {
@@ -182,10 +220,10 @@ class Viewer {
       const r = x.run, s = r.sim.series, n = s.t_s.length, step = Math.max(1, Math.ceil(n / 400)), ts = [];
       let kPeak = 0; for (let k = 1; k < n; k++) if (s.t_cell_c[k] > s.t_cell_c[kPeak]) kPeak = k;
       const idx = new Set([n - 1, kPeak]); for (let k = 0; k < n; k += step) idx.add(k);
-      [...idx].sort((a, b) => a - b).forEach(k => ts.push([s.t_s[k] / 60, s.t_cell_c[k], s.soc[k] * 100]));
+      [...idx].sort((a, b) => a - b).forEach(k => ts.push([s.t_s[k] / 60, s.t_cell_c[k], s.soc[k] * 100, s.i_pack_a[k]]));
       const amb = payload.ambient, tmin = Math.min(35, Math.floor(amb));
       return {
-        name: x.name, sub: x.sub, ts, amb, tmin, tChg: x.tChg, limPct: Math.max(0, Math.min(100, (x.tChg - tmin) / 15 * 100)),
+        name: x.name, tag: x.tag || '', sub: x.sub, stopText: x.stopText || r.sim.stop_reason, ts, amb, tmin, tChg: x.tChg, limPct: Math.max(0, Math.min(100, (x.tChg - tmin) / 15 * 100)),
         events: r.sim.events.filter(e => e.event === 'CHARGE_BLOCKED_TEMPERATURE').map(e => e.t_s / 60),
         cells: r.layout.cells, thermistors: r.layout.thermistors, bbox: r.layout.bbox_mm, dia: r.layout.cell_diameter_mm,
         cellH: x.cellH || 70, peak: r.sim.summary.t_cell_peak_c, stop: r.sim.stop_time_s / 60,
@@ -198,10 +236,17 @@ class Viewer {
     this.buildModule(A, -(A.bbox.length / 2 + GAP / 2), 'A');
     this.buildModule(B, B.bbox.length / 2 + GAP / 2, 'B');
     this.mods = [A, B];
-    this.q('[data-side="A"]').innerHTML = hudHTML(A);
-    this.q('[data-side="B"]').innerHTML = hudHTML(B);
-    this.q('[data-side="B"]').classList.add('cur');
+    this.q('.v3-hud[data-side="A"]').innerHTML = hudHTML(A);
+    this.q('.v3-hud[data-side="B"]').innerHTML = hudHTML(B);
+    this.q('.v3-hud[data-side="B"]').classList.add('cur');
+    const lg = legendHTML(A, B); this.q('.lg-bar').innerHTML = lg.bar; this.q('.lg-ticks').innerHTML = lg.ticks;
     this.tmax = Math.max(A.stop, B.stop); this.q('.v3-scrub').max = this.tmax;
+    this.markers = buildMarkers([A, B], payload.e2w);
+    this.capWin = Math.max(this.tmax / 14, 1);
+    this.q('.v3-mks').innerHTML = this.markers.map((mk, k) =>
+      `<button type="button" class="mk ${mk.kind}" data-k="${k}" style="left:${(mk.t / this.tmax * 100).toFixed(3)}%" title="${esc(mk.text)}" aria-label="${esc(mk.text)}"></button>`).join('');
+    this.q('.v3-mks').querySelectorAll('.mk').forEach(b => b.onclick = () => this.seek(this.markers[+b.dataset.k].t + 0.01));
+    this.drawStrip();
     this.hours = this.tmax > 180;
     this.span = (A.bbox.length + B.bbox.length + GAP) / 842;
     this.ctl.target.set(0, 105, 60);
@@ -225,12 +270,13 @@ class Viewer {
     this.cam.aspect = r.width / r.height; this.cam.updateProjectionMatrix();
     this.fit();
     if (this.intro >= 1 && !this.userMoved) this.cam.position.copy(this.P1);
+    this.drawStrip();
   }
 
   // Overlay boxes (cards, control bar) in stage pixels.
   overlayRects() {
     const sr = this.stage.getBoundingClientRect();
-    return [...this.root.querySelectorAll('.v3-hud, .v3-bar, .v3-delta')].filter(e => e.offsetParent !== null).map(e => {
+    return [...this.root.querySelectorAll('.v3-hud, .v3-bar, .v3-delta, .v3-legend')].filter(e => e.offsetParent !== null).map(e => {
       const r = e.getBoundingClientRect(); return { x0: r.left - sr.left, y0: r.top - sr.top, x1: r.right - sr.left, y1: r.bottom - sr.top, cls: e.className };
     });
   }
@@ -264,6 +310,40 @@ class Viewer {
     if (this.mods.length) for (let i = 0; i < 40 && this.hiddenCells(new THREE.Vector3(0, 480 * k, 840 * k)) > 0; i++) k *= 1.05;
     this.P1 = new THREE.Vector3(0, 480 * k, 840 * k); this.P0 = new THREE.Vector3(0, 1500 * k, 1900 * k);
   }
+
+  // Drive-cycle strip under the scrubber. The engine's cycle is current-based (no vehicle speed), so the bars show
+  // pack current (up = discharge, down = regen/charge), coloured by the current design's cell temperature; the thin band
+  // under them is the reference design's temperature on the same scale.
+  drawStrip() {
+    const cv = this.q('.v3-strip'); if (!cv || !this.mods.length) return;
+    const w = cv.clientWidth, h = cv.clientHeight; if (w < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const [A, B] = this.mods, band = 5, top = h - band - 2, mid = top * 0.62;
+    const imax = Math.max(1e-6, ...B.ts.map(p => Math.abs(p[3])));
+    const X = t => t / this.tmax * w, c = this.tmpC;
+    for (let k = 1; k < B.ts.length; k++) {
+      const a = B.ts[k - 1], b = B.ts[k], x0 = X(a[0]), x1 = Math.max(x0 + 0.6, X(b[0]));
+      ctx.fillStyle = '#' + rampColor((a[1] - B.tmin) / 15, c).getHexString();
+      const hh = a[3] / imax * (a[3] >= 0 ? mid - 1 : top - mid - 1);
+      ctx.fillRect(x0, a[3] >= 0 ? mid - hh : mid, x1 - x0, Math.max(0.8, Math.abs(hh)));
+    }
+    for (let k = 1; k < A.ts.length; k++) {
+      const a = A.ts[k - 1], b = A.ts[k];
+      ctx.fillStyle = '#' + rampColor((a[1] - A.tmin) / 15, c).getHexString();
+      ctx.fillRect(X(a[0]), h - band, Math.max(0.6, X(b[0]) - X(a[0])), band);
+    }
+    ctx.fillStyle = '#ffffff30'; ctx.fillRect(0, mid, w, 1);
+  }
+
+  // Caption for markers the playhead passed within the last capWin minutes of run time; otherwise the next one.
+  caption(tt) {
+    const now = this.markers.filter(m => m.t <= tt + 1e-9 && tt - m.t < this.capWin);
+    if (now.length) return { text: now.map(m => `${this.fmtT(m.t)} · ${m.text}`).join('  |  '), on: true, kind: now[now.length - 1].kind };
+    const next = this.markers.find(m => m.t > tt);
+    return next ? { text: `Next: ${next.text} at ${this.fmtT(next.t)}`, on: false } : { text: '', on: false };
+  }
+  fmtT(t) { return this.hours ? `${(t / 60).toFixed(1)} h` : `${Math.round(t)} min`; }
 
   applyExplode() {
     for (const m of this.mods) { m.parts.plate.position.y = -50 * this.explode; m.parts.bus.position.y = 40 * this.explode; m.parts.lid.position.y = 90 * this.explode; m.parts.lid.visible = this.explode < 0.95; }
@@ -317,20 +397,31 @@ class Viewer {
       let nb = 0; while (nb < m.events.length && m.events[nb] <= tm) nb++;
       // flash while the playhead is within a short window after a logged event (a function of run time only)
       m.flash.classList.toggle('on', !!nb && tm < m.stop && tm - m.events[nb - 1] < Math.max(1.2, this.tmax / 90));
-      const h = this.q(`[data-side="${m.side}"]`);
+      const h = this.q(`.v3-hud[data-side="${m.side}"]`);
       const tEl = h.querySelector('.t'); tEl.textContent = `${tl.toFixed(1)} °C`; tEl.style.color = '#' + rampColor((tl - m.tmin) / 15, this.tmpC).getHexString();
       h.querySelector('.socv').textContent = `${s[2].toFixed(0)} %`;
       h.querySelector('.blk').textContent = nb;
       const st = h.querySelector('.st');
       st.textContent = tt >= m.stop ? `Run done at ${this.hours ? (m.stop / 60).toFixed(1) + ' h' : m.stop.toFixed(0) + ' min'}` : (tl > m.tChg ? `Above ${m.tChg} °C charge limit` : 'Inside all limits');
       st.className = 'st ' + (tl > m.tChg ? 'bad' : 'ok');
-      h.querySelector('.ramp i').style.left = `${Math.max(0, Math.min(100, (tl - m.tmin) / 15 * 100))}%`;
+      this.q(`.lg-bar i[data-side="${m.side}"]`).style.left = `${Math.max(0, Math.min(100, (tl - m.tmin) / 15 * 100))}%`;
+      // pinned label on the hottest cell, same value as hovering that cell
+      m.hotObj.position.set(hot.position.x, hot.position.y + m.CH / 2 + 18, hot.position.z);
+      m.hotEl.innerHTML = `Hotspot <b>${hotT.toFixed(1)} °C</b> · group ${hot.userData.i + 1}, cell ${hot.userData.j + 1}`;
+      m.hotEl.dataset.t = hotT.toFixed(1); m.hotEl.dataset.cell = `${hot.userData.i},${hot.userData.j}`;
+      m.hotEl.classList.toggle('bad', hotT > m.tChg);
     }
     // headline from the two displayed (rounded) card values, so it always matches them
     const dTenths = Math.round(temps.A * 10) - Math.round(temps.B * 10), del = this.q('.v3-delta b');
     del.textContent = dTenths === 0 ? 'same temperature' : `${(Math.abs(dTenths) / 10).toFixed(1)} K ${dTenths > 0 ? 'cooler' : 'hotter'}`;
     del.className = dTenths < 0 ? 'hot' : '';
     this.shown = { A: temps.A, B: temps.B, delta: del.textContent, t: tt };
+    const cap = this.caption(tt), capEl = this.q('.v3-cap');
+    if (capEl.textContent !== cap.text) { capEl.textContent = cap.text; capEl.title = cap.text; }
+    capEl.className = 'v3-cap' + (cap.on ? ' on ' + cap.kind : '');
+    this.q('.v3-ph').style.left = `${(tt / this.tmax * 100).toFixed(3)}%`;
+    this.q('.v3-mks').querySelectorAll('.mk').forEach(b => b.classList.toggle('past', this.markers[+b.dataset.k].t <= tt));
+    if (this.onTime && tt !== this.lastT) { this.lastT = tt; try { this.onTime(tt); } catch (e) { /* caller error must not stop playback */ } }
     this.ctl.update();
     this.renderer.render(this.scene, this.cam); this.labels.render(this.scene, this.cam);
   }

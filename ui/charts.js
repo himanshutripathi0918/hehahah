@@ -34,8 +34,11 @@
   }
 
   /**
-   * opts: { x: [], series: [{y: [], color, label}], limits: [{y, label, color}],
-   *         markers: [{x, color}], xLabel, yMin, yMax }
+   * opts: { x: [], series: [{y: [], x?: [], color, label, dash?, width?}], limits: [{y, label, color}],
+   *         markers: [{x, color}], fills: [{a, b, color}] (shade between series a and b),
+   *         points: [{x, y, label, color}] (annotated dot), xLabel, yMin, yMax }
+   * A series may carry its own x (another run on a different time base).
+   * Returns the scale so callers can place a synced cursor (see cursor()).
    */
   function lineChart(canvas, opts) {
     const { ctx, w, h } = setup(canvas);
@@ -45,11 +48,13 @@
     if (!x.length) { ctx.fillStyle = ink; ctx.font = "12px system-ui"; ctx.fillText("No data", w / 2 - 20, h / 2); return; }
     let ylo = Infinity, yhi = -Infinity;
     opts.series.forEach(s => s.y.forEach(v => { if (isFinite(v)) { ylo = Math.min(ylo, v); yhi = Math.max(yhi, v); } }));
+    let xEnd = x[x.length - 1];
+    opts.series.forEach(s => { if (s.x && s.x.length) xEnd = Math.max(xEnd, s.x[s.x.length - 1]); });
     (opts.limits || []).forEach(l => { if (l.include !== false) { ylo = Math.min(ylo, l.y); yhi = Math.max(yhi, l.y); } });
     if (opts.yMin !== undefined) ylo = Math.min(ylo, opts.yMin);
     if (opts.yMax !== undefined) yhi = Math.max(yhi, opts.yMax);
     const m = (yhi - ylo) * 0.06 || 1; ylo -= m; yhi += m;
-    const xlo = x[0], xhi = x[x.length - 1] > xlo ? x[x.length - 1] : xlo + 1;
+    const xlo = x[0], xhi = xEnd > xlo ? xEnd : xlo + 1;
     const X = v => pad.l + (v - xlo) / (xhi - xlo) * (w - pad.l - pad.r);
     const Y = v => pad.t + (1 - (v - ylo) / (yhi - ylo)) * (h - pad.t - pad.b);
     ctx.font = "11px system-ui"; ctx.lineWidth = 1;
@@ -73,28 +78,63 @@
       ctx.beginPath(); ctx.moveTo(pad.l, Y(l.y)); ctx.lineTo(w - pad.r, Y(l.y)); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = l.color || cssVar("--fail"); ctx.textAlign = "left"; ctx.fillText(l.label, pad.l + 4, Y(l.y) - 3);
     });
+    const pts = s => { const sx = s.x || x, out = []; for (let k = 0; k < sx.length; k++) if (isFinite(s.y[k])) out.push([X(sx[k]), Y(s.y[k])]); return out; };
+    (opts.fills || []).forEach(fl => {  // shade the gap between two series over their common time span
+      const a = opts.series[fl.a], b = opts.series[fl.b]; if (!a || !b) return;
+      const xa = a.x || x, xb = b.x || x, x0 = Math.max(xa[0], xb[0]), x1 = Math.min(xa[xa.length - 1], xb[xb.length - 1]);
+      const pa = pts(a), pb = pts(b);
+      const inA = pa.filter(p => p[0] >= X(x0) - 0.01 && p[0] <= X(x1) + 0.01), inB = pb.filter(p => p[0] >= X(x0) - 0.01 && p[0] <= X(x1) + 0.01);
+      if (inA.length < 2 || inB.length < 2) return;
+      ctx.beginPath(); inA.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      inB.slice().reverse().forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath();
+      ctx.fillStyle = fl.color; ctx.fill();
+    });
     opts.series.forEach(s => {
-      ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.beginPath();
-      let started = false;
-      for (let k = 0; k < x.length; k++) {
-        const v = s.y[k]; if (!isFinite(v)) continue;
-        if (!started) { ctx.moveTo(X(x[k]), Y(v)); started = true; } else ctx.lineTo(X(x[k]), Y(v));
+      ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 1.6; ctx.setLineDash(s.dash || []); ctx.beginPath();
+      pts(s).forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      ctx.stroke(); ctx.setLineDash([]);
+    });
+    (opts.points || []).forEach(pt => {
+      const px = X(pt.x), py = Y(pt.y), col = pt.color || ink;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, h - pad.b); ctx.stroke(); ctx.setLineDash([]);
+      if (pt.label) {
+        ctx.font = "600 11px system-ui"; const tw = ctx.measureText(pt.label).width;
+        const right = px + 6 + tw < w - pad.r; ctx.textAlign = right ? "left" : "right";
+        ctx.fillText(pt.label, right ? px + 6 : px - 6, Math.max(pad.t + 22, py - 8)); ctx.font = "11px system-ui";
       }
-      ctx.stroke();
     });
     if (opts.series.length > 1) {
       let lx = w - pad.r - 4; ctx.textAlign = "right";
       opts.series.slice().reverse().forEach(s => {
-        ctx.fillStyle = s.color; ctx.fillText(s.label, lx, pad.t + 10); lx -= ctx.measureText(s.label).width + 12;
+        const tw = ctx.measureText(s.label).width;
+        ctx.fillStyle = cssVar("--panel"); ctx.globalAlpha = .85; ctx.fillRect(lx - tw - 3, pad.t, tw + 6, 14); ctx.globalAlpha = 1;
+        ctx.fillStyle = s.color; ctx.fillText(s.label, lx, pad.t + 10); lx -= tw + 12;
       });
     }
+    const scale = { xlo, xhi, l: pad.l, r: w - pad.r, t: pad.t, b: h - pad.b };
+    canvas._vtScale = scale;
+    if (canvas._vtCursorX !== undefined) cursor(canvas, canvas._vtCursorX);
+    return scale;
+  }
+
+  /** Vertical cursor over a line chart at data x (kept in sync with the 3D playback). */
+  function cursor(canvas, xv) {
+    canvas._vtCursorX = xv;
+    const sc = canvas._vtScale, host = canvas.parentElement; if (!sc || !host) return;
+    let el = host.querySelector(":scope > .ccursor");
+    if (!el) { el = document.createElement("i"); el.className = "ccursor"; el.setAttribute("aria-hidden", "true"); host.appendChild(el); }
+    const u = Math.max(0, Math.min(1, (xv - sc.xlo) / (sc.xhi - sc.xlo)));
+    el.style.left = (canvas.offsetLeft + sc.l + u * (sc.r - sc.l)) + "px";
+    el.style.top = (canvas.offsetTop + sc.t) + "px"; el.style.height = (sc.b - sc.t) + "px";
+    el.dataset.x = String(xv);
   }
 
   /** opts: { labels: [], values: [], colors: [], unit, limit: {y,label} } */
   function barChart(canvas, opts) {
     const { ctx, w, h } = setup(canvas);
     const ink = cssVar("--muted"), grid = cssVar("--grid");
-    const pad = { l: 40, r: 8, t: 14, b: 34 };
+    const pad = { l: 40, r: 8, t: 14, b: 40 };
     const vals = opts.values.map(v => (isFinite(v) ? v : 0));
     let hi = Math.max(...vals, opts.limit ? opts.limit.y : 0) * 1.12 || 1;
     const Y = v => pad.t + (1 - v / hi) * (h - pad.t - pad.b);
@@ -108,7 +148,7 @@
       const x0 = pad.l + k * bw + bw * 0.18, ww = bw * 0.64;
       ctx.fillStyle = opts.colors[k]; ctx.fillRect(x0, Y(v), ww, Y(0) - Y(v));
       ctx.fillStyle = cssVar("--ink"); ctx.textAlign = "center"; ctx.fillText(fmt(v), x0 + ww / 2, Y(v) - 3);
-      ctx.fillStyle = ink; ctx.fillText(opts.labels[k], x0 + ww / 2, h - pad.b + 14);
+      ctx.fillStyle = ink; String(opts.labels[k]).split("\n").forEach((ln, i) => ctx.fillText(ln, x0 + ww / 2, h - pad.b + 14 + i * 12));
     });
     if (opts.limit) {
       ctx.strokeStyle = cssVar("--fail"); ctx.setLineDash([5, 4]);
@@ -117,5 +157,5 @@
     }
   }
 
-  window.VTCharts = { lineChart, barChart, cssVar };
+  window.VTCharts = { lineChart, barChart, cursor, cssVar };
 })();

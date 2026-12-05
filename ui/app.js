@@ -25,6 +25,16 @@
   };
   const FAIL_SHORT = { CHARGE_STANDARD_0P5C: "0.5C charge stopped (T > 45 °C)", SIM_SAFETY_STOP: "safety stop in mission",
     SIM_PEAK_TEMPERATURE: "peak temperature" };
+  // Descriptive design names shown everywhere; the letter is a small tag next to the name.
+  const DESIGN_NAMES = {
+    baseline: { name: "Passive sealed", tag: "Baseline", short: "Passive" },
+    option_a: { name: "Open forced air", tag: "A", short: "Forced air" },
+    option_b: { name: "LFP passive", tag: "B", short: "LFP" },
+    option_c: { name: "Sealed + Al plate", tag: "C", short: "Al plate" },
+  };
+  const dn = k => DESIGN_NAMES[k] || { name: k, tag: "", short: k };
+  const nameTag = k => `${esc(dn(k).name)} <span class="tag">${esc(dn(k).tag)}</span>`;
+  const configOf = d => (d.label || "").split(":").slice(1).join(":").trim().split(",")[0];  // e.g. "13S9P NMC 50E"
   const RECOMMENDED = { e2w: "option_c" };  // other missions: option_b (LFP)
   const recoKey = mission => RECOMMENDED[mission] || "option_b";
   const BASIS_CLS = { datasheet: "datasheet", physics: "derived", ais156_advisory: "vendor", project_rule: "assumed" };
@@ -32,7 +42,7 @@
     cost_per_kwh: "Cost per kWh", served_fraction: "Load served" };
 
   const S = {
-    preset: null, cells: {}, presets: {}, cooling: {}, designs: null,
+    preset: null, cells: {}, presets: {}, cooling: {}, designs: null, ref: null, others: {},
     lastRun: null, lastCompare: null, sensors: null, custom: [], weights: {}, cost: null,
     chosen: {},  // design last used in each scenario; restored when the user comes back to it
   };
@@ -91,7 +101,7 @@
   function currentDesignFields() { const o = {}; DESIGN_FIELDS.forEach(id => { o[id] = $(id).value; }); return o; }
   function designLabelOf(o) {
     const k = matchDesign({ cell: o.cell, series: +o.series, parallel: +o.parallel, cooling: o.cooling });
-    return k === "custom" ? `custom ${o.series}S${o.parallel}P (${o.cooling})` : S.designs.designs[k].label.split(":")[0];
+    return k === "custom" ? `custom ${o.series}S${o.parallel}P (${o.cooling})` : `${dn(k).name} (${dn(k).tag})`;
   }
   // The design only changes when the user picks one. A scenario visited for the first time opens on its
   // recommended design, and the sidebar says so and offers the previous design back.
@@ -131,7 +141,7 @@
     if (!S.designs) return;
     const rk = recoKey(S.presets[S.preset] ? S.presets[S.preset].mission : "e2w");
     $("design").innerHTML = Object.entries(S.designs.designs).map(([k, d]) =>
-      `<option value="${esc(k)}">${k === rk ? "★ " : ""}${esc(d.label)}${k === rk ? " (recommended)" : ""}</option>`).join("")
+      `<option value="${esc(k)}">${k === rk ? "★ " : ""}${esc(dn(k).name)} (${esc(dn(k).tag)}) · ${esc(configOf(d))}${k === rk ? " · recommended" : ""}</option>`).join("")
       + `<option value="custom">Custom (edited below)</option>`;
   }
   function matchDesign(c) {
@@ -141,9 +151,9 @@
   function syncDesignSelect() { $("design").value = matchDesign(config()); }
   function designName(r) {
     const k = matchDesign({ cell: r.design.cell, series: r.design.series, parallel: r.design.parallel, cooling: r.design.cooling });
-    if (k === "custom") return { short: `This custom design (${r.design.series}S${r.design.parallel}P)`, key: k };
+    if (k === "custom") return { short: `This custom design (${r.design.series}S${r.design.parallel}P)`, name: `Custom ${r.design.series}S${r.design.parallel}P`, tag: "custom", key: k };
     const label = S.designs.designs[k].label;
-    return { short: label.split(":")[0], full: label, key: k };
+    return { short: dn(k).name, name: dn(k).name, tag: dn(k).tag, full: label, key: k };
   }
 
   function bindUI() {
@@ -225,8 +235,10 @@
       const body = { ...c, preset: S.preset, thermistors: S.sensors, cost: costPayload() };
       const r = await api("/mission/run", body);
       S.lastRun = r; S.sensors = r.layout.thermistors.map(t => ({ i: t.i, j: t.j, role: t.role }));
-      renderVerdict(r); renderStatus(r); renderCharts(r); render3D(r, body); renderChecks(r); renderEvents(r); renderLayout(r.layout);
+      if (!S.ref || S.ref.forBody !== refBodyKey(r, body)) S.ref = null;
+      renderVerdict(r); renderStatus(r); renderCharts(r); renderChecks(r); renderEvents(r); renderLayout(r.layout);
       refreshSizing();
+      await loadContext(r, body);
     } catch (e) { toast("Run failed: " + e.message); }
     finally { btn.disabled = false; btn.textContent = "Run mission"; }
   }
@@ -265,6 +277,19 @@
       <div class="stat"><b>${chip(ckCls, ck.status)}</b><span>${ck.n_fail} failed · ${ck.n_warn} warning${ck.n_warn === 1 ? "" : "s"}</span></div>`;
   }
 
+  // Inline sparkline (shape only, no numbers): current design in colour, reference in grey.
+  function spark(cur, refs, label) {
+    const all = cur.concat(refs); if (!all.length) return "";
+    const W = 120, H = 24, xs = all.flatMap(a => [a[0][0], a[0][a[0].length - 1]]), ys = all.flatMap(a => a[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const path = ([tx, ty]) => { const n = tx.length, st = Math.max(1, Math.floor(n / 60)); let d = "";
+      for (let i = 0; i < n; i += st) d += `${d ? "L" : "M"}${((tx[i] - x0) / ((x1 - x0) || 1) * W).toFixed(1)},${(H - 2 - (ty[i] - y0) / ((y1 - y0) || 1) * (H - 4)).toFixed(1)}`;
+      return d; };
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><title>${esc(label)}${refs.length ? " (grey: reference)" : ""}</title>`
+      + refs.map(a => `<path d="${path(a)}" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`).join("")
+      + cur.map(a => `<path d="${path(a)}" fill="none" stroke="var(--accent)" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`).join("") + "</svg>";
+  }
+
   // Plain-language verdict and four headline numbers, each next to its limit.
   function renderVerdict(r) {
     const sm = r.sim.summary, k = r.kpi, ck = r.checks, st = stopChip(r.sim.stop_reason);
@@ -285,6 +310,17 @@
       head = e2w ? `${nm.short} completes the ${durTxt} ride with no failed checks.`
                  : `${nm.short} runs the full ${durTxt} solar day with no failed checks.`;
     }
+    // Headline built only from this run and the reference run (same inputs): peak delta, check result, range.
+    const ref = S.ref && S.lastRun === r ? S.ref : null;
+    if (ref) {
+      const dT = (Math.round(sm.t_cell_peak_c * 10) - Math.round(ref.run.sim.summary.t_cell_peak_c * 10)) / 10;
+      const rn = `${dn(ref.key).name} (${dn(ref.key).tag})`;
+      const dTxt = dT === 0 ? `same peak temperature as ${rn}` : `${Math.abs(dT).toFixed(1)} K ${dT < 0 ? "cooler" : "hotter"} than ${rn} at peak`;
+      const [rc] = resultOf(r);
+      const cTxt = fails.length ? `fails ${fails.length} check${fails.length === 1 ? "" : "s"}` : rc === "warn" ? "passes with warnings" : st.cls === "safety" ? "safety stop" : "no failed checks";
+      const tail = e2w ? `~${f(k.indicative_range_km, 0)} km range` : `${f(k.load_served_ah, 0)} of ${f(k.load_demand_ah, 0)} Ah load served`;
+      head = `${nm.name}: ${dTxt} · ${cTxt} · ${tail}`;
+    }
     const sub = [];
     if (st.cls !== "safety") sub.push(`Stopped normally: ${st.text.charAt(0).toLowerCase() + st.text.slice(1)}.`);
     if (fails.length) sub.push(`Failed: ${fails.map(shortMsg).join("; ")}.`);
@@ -295,8 +331,8 @@
     if (warns.length) sub.push(`${warns.length} advisory warning${warns.length === 1 ? "" : "s"}: ${warns.map(shortMsg).join("; ")}.`);
     const el = $("verdict"); el.className = "verdict " + cls;
     el.innerHTML = `${chip(cls === "fail" ? "fail" : "pass", badgeTxt).replace('class="chip', 'class="chip vbadge')}
-      <div><p class="vhead">${esc(head)}</p><p class="vsub">${esc(sub.join(" "))}</p>
-      <div class="codes">${nm.full ? esc(nm.full) + " · " : ""}engine codes:
+      <div><p class="vhead" id="headline">${esc(head)}</p><p class="vsub">${esc(sub.join(" "))}</p>
+      <div class="codes">${nm.full ? esc(nm.full) + " · " : ""}${nm.tag ? `<span class="tag">${esc(nm.tag)}</span> · ` : ""}engine codes:
         <span id="stop-reason" data-reason="${esc(r.sim.stop_reason)}">${st.html}</span>
         <span id="check-status" data-status="${esc(ck.status)}">${chip(ckCls, ck.status)}</span></div></div>`;
 
@@ -305,21 +341,37 @@
     const tCls = peak >= tDis ? "fail" : peak >= tChg ? "warn" : "ok";
     const tLim = tCls === "ok" ? `Limit ${tDis} °C ✓ · ${f(tDis - peak, 0)} K margin · hotspot ${f(hot)} °C`
       : `Above the ${tChg} °C charge limit${e2w ? `: regen blocked ${k.regen_or_charge_blocked}×` : ""} · 2D hotspot ${f(hot)} °C`;
-    const tile = (v, label, lim, lc = "") => `<div class="kpi"><b>${v}</b><span class="kl">${esc(label)}</span><span class="lim ${lc}">${esc(lim)}</span></div>`;
+    const rk = ref ? ref.run.kpi : null, rName = ref ? dn(ref.key).name.toLowerCase() : "";
+    // difference of the two displayed (rounded) values; lowerBetter flips the colour
+    const delta = (a, b, d, unit, lowerBetter) => {
+      if (!ref || a === null || b === null || a === undefined || b === undefined || !isFinite(a) || !isFinite(b)) return "";
+      const m = Math.pow(10, d), dv = (Math.round(a * m) - Math.round(b * m)) / m;
+      if (dv === 0) return `<span class="dl same" data-delta="0">same as ${esc(rName)}</span>`;
+      const better = lowerBetter ? dv < 0 : dv > 0;
+      return `<span class="dl ${better ? "better" : "worse"}" data-delta="${dv.toFixed(d)}">${dv > 0 ? "+" : "−"}${Math.abs(dv).toFixed(d)} ${unit} vs ${esc(rName)}</span>`;
+    };
+    const tile = (v, label, lim, lc = "", dl = "", sp = "") => `<div class="kpi"><b>${v}</b>${dl}<span class="kl">${esc(label)}</span><span class="lim ${lc}">${esc(lim)}</span>${sp}</div>`;
     const usable = r.sizing && r.sizing.energy_usable_wh ? r.sizing.energy_usable_wh.value : null;
+    const ss = r.sim.series, rs = ref ? ref.run.sim.series : null;
+    const cumWh = se => { const o = [0]; for (let i = 1; i < se.t_s.length; i++) o.push(o[i - 1] + Math.max(0, se.v_pack_v[i] * se.i_pack_a[i]) * (se.t_s[i] - se.t_s[i - 1]) / 3600); return o; };
     let html;
     if (e2w) {
-      const fc = r.charge.fast_1c;
-      html = tile(`~${f(k.indicative_range_km, 0)} km`, "Range per charge", "at 30 Wh/km (assumed)")
-        + tile(`${f(peak)} °C`, "Peak cell temperature", tLim, tCls)
-        + tile(`${Number(f(k.delivered_wh, 0)).toLocaleString("en-IN")} Wh`, "Energy delivered", usable ? `of ${Number(f(usable, 0)).toLocaleString("en-IN")} Wh usable (90 % window)` : "")
+      const fc = r.charge.fast_1c, rPeak = ref ? ref.run.sim.summary.t_cell_peak_c : null;
+      html = tile(`~${f(k.indicative_range_km, 0)} km`, "Range per charge", "at 30 Wh/km (assumed)", "", delta(k.indicative_range_km, rk && rk.indicative_range_km, 0, "km"),
+          spark([[ss.t_s, ss.soc]], rs ? [[rs.t_s, rs.soc]] : [], "SOC over the ride"))
+        + tile(`${f(peak)} °C`, "Peak cell temperature", tLim, tCls, delta(peak, rPeak, 1, "K", true),
+          spark([[ss.t_s, ss.t_cell_c]], rs ? [[rs.t_s, rs.t_cell_c]] : [], "Cell temperature over the ride"))
+        + tile(`${Number(f(k.delivered_wh, 0)).toLocaleString("en-IN")} Wh`, "Energy delivered", usable ? `of ${Number(f(usable, 0)).toLocaleString("en-IN")} Wh usable (90 % window)` : "", "",
+          delta(k.delivered_wh, rk && rk.delivered_wh, 0, "Wh"), spark([[ss.t_s, cumWh(ss)]], rs ? [[rs.t_s, cumWh(rs)]] : [], "Discharge energy over the ride"))
         + (k.charge_time_fast_min
-          ? tile(`${f(k.charge_time_fast_min, 0)} min`, "1C fast charge 10→100 %", `Peak ${f(fc.t_peak_c)} °C ${fc.t_peak_c < tChg ? "✓" : "(above charge limit)"}`, fc.t_peak_c < tChg ? "ok" : "warn")
+          ? tile(`${f(k.charge_time_fast_min, 0)} min`, "1C fast charge 10→100 %", `Peak ${f(fc.t_peak_c)} °C ${fc.t_peak_c < tChg ? "✓" : "(above charge limit)"}`, fc.t_peak_c < tChg ? "ok" : "warn",
+            delta(k.charge_time_fast_min, rk && rk.charge_time_fast_min, 0, "min", true))
           : tile("Stopped", "1C fast charge 10→100 %", (STOP_INFO[fc.stop_reason] || ["", fc.stop_reason])[1], "fail"));
     } else {
       const unserved = Math.max(0, k.load_demand_ah - k.load_served_ah);
       html = tile(`${f(k.load_served_ah, 0)} / ${f(k.load_demand_ah, 0)} Ah`, "Load served / demand", unserved < 0.05 ? "Whole load served ✓" : `${f(unserved, 1)} Ah not served`, unserved < 0.05 ? "ok" : "warn")
-        + tile(`${f(peak)} °C`, "Peak cell temperature", tLim, tCls)
+        + tile(`${f(peak)} °C`, "Peak cell temperature", tLim, tCls, delta(peak, ref ? ref.run.sim.summary.t_cell_peak_c : null, 1, "K", true),
+          spark([[ss.t_s, ss.t_cell_c]], rs ? [[rs.t_s, rs.t_cell_c]] : [], "Cell temperature over the day"))
         + tile(`${k.curtailed_intervals}`, "Solar slots curtailed (15 min)", "BMS holds back charge when full or hot")
         + (k.charge_time_std_min ? tile(`${f(k.charge_time_std_min, 0)} min`, "0.5C charge 10→100 %", "Standard charge", "ok")
           : tile("Stopped", "0.5C charge 10→100 %", (STOP_INFO[r.charge.standard_0p5c.stop_reason] || ["", r.charge.standard_0p5c.stop_reason])[1], "fail"));
@@ -328,30 +380,98 @@
   }
 
   // ------------------------------------------------------------------ 3D playback
-  const COOL_SHORT = { sealed_plate: "sealed aluminium plate, no fan", passive: "passive sealed, natural convection",
+  const COOL_SHORT = { sealed_plate: "sealed aluminium plate, no fan", passive: "sealed, natural convection",
     forced_air: "open forced air (fan)", forced_air_high: "open forced air, high flow" };
-  const refCache = new Map();
-  async function render3D(r, body) {
+  const runCache = new Map();
+  async function cachedRun(body) {
+    const k = JSON.stringify(body); let rr = runCache.get(k);
+    if (!rr) { rr = await api("/mission/run", body); runCache.set(k, rr); if (runCache.size > 40) runCache.delete(runCache.keys().next().value); }
+    return rr;
+  }
+  const designBody = (body, d) => ({ ...body, cell: d.cell, series: d.series, parallel: d.parallel, cooling: d.cooling, thermistors: null });
+  function refKeyFor(r) { const cur = designName(r); return cur.key === "baseline" ? recoKey(r.preset.mission) : "baseline"; }
+  function refBodyKey(r, body) { return JSON.stringify(designBody(body, S.designs.designs[refKeyFor(r)])); }
+  // Reference run (Baseline, or the recommended design when Baseline is current) and every listed design under the
+  // same inputs, so the headline, strip, chart overlay and 3D view all compare like with like.
+  async function loadContext(r, body) {
+    const refKey = refKeyFor(r), cur = designName(r);
+    try {
+      $("v3-status").textContent = "loading reference run…";
+      const keys = Object.keys(S.designs.designs);
+      const runs = await Promise.all(keys.map(k => k === cur.key ? Promise.resolve(r) : cachedRun(designBody(body, S.designs.designs[k]))));
+      if (S.lastRun !== r) return;  // a newer run started meanwhile
+      S.others = Object.fromEntries(keys.map((k, i) => [k, runs[i]]));
+      S.ref = { key: refKey, run: S.others[refKey], forBody: refBodyKey(r, body) };
+      renderVerdict(r); renderCharts(r); renderStrip(r); render3D(r);
+    } catch (e) { $("v3-status").textContent = "reference run unavailable: " + e.message; }
+  }
+
+  function stopText(run) { const t = (STOP_INFO[run.sim.stop_reason] || ["", run.sim.stop_reason])[1]; return `${t.charAt(0).toLowerCase() + t.slice(1)} (${run.sim.stop_reason})`; }
+  function render3D(r) {
     const st = $("v3-status");
     if (!window.VT3D || !window.VT3D.supported()) {
       $("v3d").innerHTML = '<p class="hint">3D view needs WebGL, which this browser has turned off. Every number above is unaffected.</p>';
       return;
     }
-    const cur = designName(r), mission = r.preset.mission;
-    const refKey = cur.key === "baseline" ? recoKey(mission) : "baseline", ref = S.designs.designs[refKey];
-    const refBody = { ...body, cell: ref.cell, series: ref.series, parallel: ref.parallel, cooling: ref.cooling, thermistors: null };
-    const ck = JSON.stringify(refBody);
-    try {
-      st.textContent = "loading reference run…";
-      let rr = refCache.get(ck);
-      if (!rr) { rr = await api("/mission/run", refBody); refCache.set(ck, rr); }
-      if (S.lastRun !== r) return;  // a newer run started meanwhile
-      const side = (run, name) => ({ run, name, sub: COOL_SHORT[run.design.cooling] || run.design.cooling,
-        cellH: S.cells[run.design.cell].params.height_mm.value, tChg: S.cells[run.design.cell].params.t_charge_max_c.value });
-      window.VT3D.show($("v3d"), { e2w: mission === "e2w", ambient: r.preset.ambient_c,
-        current: side(r, cur.short), reference: side(rr, ref.label.split(":")[0]) });
-      st.textContent = `reference: ${ref.label}`;
-    } catch (e) { st.textContent = "3D view unavailable: " + e.message; }
+    if (!S.ref) return;
+    const cur = designName(r), mission = r.preset.mission, rr = S.ref.run, rk = S.ref.key;
+    const side = (run, name, tag) => ({ run, name, tag, sub: COOL_SHORT[run.design.cooling] || run.design.cooling, stopText: stopText(run),
+      cellH: S.cells[run.design.cell].params.height_mm.value, tChg: S.cells[run.design.cell].params.t_charge_max_c.value });
+    const v = window.VT3D.show($("v3d"), { e2w: mission === "e2w", ambient: r.preset.ambient_c,
+      current: side(r, cur.name, cur.tag), reference: side(rr, dn(rk).name, dn(rk).tag) });
+    v.onTime = syncCursors;
+    st.textContent = `reference: ${dn(rk).name} (${dn(rk).tag}) · ${configOf(S.designs.designs[rk])}`;
+  }
+  // Vertical cursor on every chart at the 3D playhead (run time in minutes).
+  function syncCursors(tMin) {
+    const r = S.lastRun; if (!r) return;
+    const xv = r.sim.stop_time_s > 3 * 3600 ? tMin / 60 : tMin;
+    ["c-t", "c-soc", "c-v", "c-i"].forEach(id => C.cursor($(id), xv));
+  }
+
+  // Short reason for a design's result, from its checks and events.
+  function reasonOf(run) {
+    const ck = run.checks, fails = ck.findings.filter(x => x.severity === "fail");
+    const tChg = S.cells[run.design.cell].params.t_charge_max_c.value;
+    if (fails.length) {
+      const m = fails.find(x => x.id === "MASS_PACK") || fails.find(x => x.id === "MASS_CELLS_ONLY");
+      if (m) return `Too heavy: ${f(m.value, 1)} kg vs the ${f(m.limit, 0)} kg target`;
+      if (fails.some(x => x.id === "AIS156_IPX7_COOLING")) return "Open air over the cells cannot be sealed to IPX7";
+      return fails.map(x => FAIL_SHORT[x.id] || x.message.split(/ \(|\. /)[0]).join("; ");
+    }
+    const t45 = firstAbove(run, tChg), nb = run.kpi.regen_or_charge_blocked;
+    if (t45 !== null) return `Above the ${tChg} °C charge limit from ${fmtMin(run, t45)}${nb ? `, ${run.preset.mission === "e2w" ? "regen" : "charge"} blocked ${nb}×` : ""}`;
+    return `Stays below the ${tChg} °C charge limit all run`;
+  }
+  // First time (s) the displayed (0.1 °C) cell temperature reads above the limit, from the engine series.
+  function firstAbove(run, lim) {
+    const s = run.sim.series; for (let k = 0; k < s.t_s.length; k++) if (Math.round(s.t_cell_c[k] * 10) / 10 > lim) return s.t_s[k];
+    return null;
+  }
+  const fmtMin = (run, ts) => run.sim.stop_time_s > 3 * 3600 ? `${f(ts / 3600, 1)} h` : `${f(ts / 60, 0)} min`;
+  function resultOf(run) {
+    const st = run.checks.status, safety = (STOP_INFO[run.sim.stop_reason] || [""])[0] === "safety";
+    if (st === "REJECTED") return ["fail", "✗ Fails"];
+    if (safety) return ["fail", "✗ Safety stop"];
+    if (run.kpi.regen_or_charge_blocked > 0 || firstAbove(run, S.cells[run.design.cell].params.t_charge_max_c.value) !== null) return ["warn", "⚠ Passes with warnings"];
+    return ["pass", "✓ Passes"];
+  }
+  function renderStrip(r) {
+    const el = $("cstrip"); if (!el) return;
+    const cur = designName(r).key;
+    el.innerHTML = Object.keys(S.designs.designs).map(k => {
+      const run = S.others[k]; if (!run) return "";
+      const [cls, txt] = resultOf(run);
+      return `<button type="button" class="cs ${k === cur ? "cur" : ""}" data-design="${esc(k)}" title="Show this design">
+        ${k === cur ? '<span class="cur-tag">showing</span>' : ""}<div class="nm">${nameTag(k)}</div>
+        <div class="sub">${esc(COOL_SHORT[run.design.cooling] || run.design.cooling)} · ${esc(configOf(S.designs.designs[k]))}</div>
+        <div class="pk">${f(run.sim.summary.t_cell_peak_c)} °C <span class="sub">peak</span></div>
+        <div class="res ${cls}" data-result="${cls}">${txt}</div><div class="why">${esc(reasonOf(run))}</div></button>`;
+    }).join("");
+    el.querySelectorAll(".cs").forEach(b => b.addEventListener("click", async () => {
+      const k = b.dataset.design; if (k === cur) return;
+      $("design").value = k; $("design").dispatchEvent(new Event("change"));
+    }));
   }
 
   function renderCharts(r) {
@@ -366,17 +486,42 @@
     C.lineChart($("c-i"), { x, xLabel: xl, markers: mk, series: [{ y: s.i_pack_a, color: C.cssVar("--s2"), label: "I pack" }],
       limits: [{ y: 0, label: "", color: C.cssVar("--muted") }] });
     C.lineChart($("c-soc"), { x, xLabel: xl, markers: mk, yMin: 0, yMax: 100, series: [{ y: s.soc.map(v => v * 100), color: C.cssVar("--s3"), label: "SOC" }] });
-    C.lineChart($("c-t"), { x, xLabel: xl, markers: mk, series: [{ y: s.t_cell_c, color: C.cssVar("--s4"), label: "T cell" }],
+    const tSeries = [{ y: s.t_cell_c, color: C.cssVar("--s4"), label: `${designName(r).name} (current)`, width: 2 }];
+    const tOpts = { x, xLabel: xl, markers: mk, series: tSeries, fills: [], points: [],
       limits: [{ y: p.t_dis_max_c.value, label: `discharge limit ${p.t_dis_max_c.value} °C` },
-               { y: p.t_charge_max_c.value, label: `charge limit ${p.t_charge_max_c.value} °C`, color: C.cssVar("--warn") }] });
+               { y: p.t_charge_max_c.value, label: `charge limit ${p.t_charge_max_c.value} °C`, color: C.cssVar("--warn") }] };
+    const ref = S.ref && S.lastRun === r ? S.ref : null;
+    if (ref) {
+      const rs = ref.run.sim.series, rx = rs.t_s.map(t => hours ? t / 3600 : t / 60), grey = C.cssVar("--muted");
+      tSeries.push({ y: rs.t_cell_c, x: rx, color: grey, label: `${dn(ref.key).name} (reference)`, dash: [5, 3] });
+      tOpts.fills.push({ a: 0, b: 1, color: "rgba(20,184,166,.16)" });
+      [[ref.run, rx, rs, grey, dn(ref.key).name], [r, x, s, C.cssVar("--s4"), designName(r).name]].forEach(([run, xx, ss, col, nm]) => {
+        const lim = S.cells[run.design.cell].params.t_charge_max_c.value, t0 = firstAbove(run, lim);
+        if (t0 === null) return;
+        const k = ss.t_s.indexOf(t0);
+        tOpts.points.push({ x: xx[k], y: ss.t_cell_c[k], color: C.cssVar("--warn"), label: `${nm} above ${lim} °C at ${fmtMin(run, t0)}` });
+      });
+    }
+    C.lineChart($("c-t"), tOpts);
   }
 
+  // Constraint checks: a computed summary, then rows grouped by result. Every status pairs an icon with text.
+  const CK_GROUPS = [
+    ["fail", "✗", "Fail", "fail"], ["warn", "⚠", "Warning", "warn"], ["pass", "✓", "Pass", "pass"],
+    ["not_verifiable", "⚑", "Needs physical test", "nv"],
+  ];
   function findingsTable(findings) {
-    const order = { fail: 0, warn: 1, not_verifiable: 2, pass: 3 };
-    const rows = findings.slice().sort((a, b) => order[a.severity] - order[b.severity]);
-    return `<table><thead><tr><th>Result</th><th>Check</th><th>Basis</th><th>Detail</th></tr></thead><tbody>${
-      rows.map(x => `<tr data-check="${esc(x.id)}" data-severity="${esc(x.severity)}"><td>${chip(x.severity, x.severity.replace("_", " "))}</td><td>${esc(x.id)}</td><td><span class="badge ${BASIS_CLS[x.basis] || "assumed"}">${esc(x.basis.replace("_", " "))}</span></td><td>${esc(x.message)}</td></tr>`).join("")
-    }</tbody></table><p class="hint">${esc(S.lastRun ? S.lastRun.checks.disclaimer : "")}</p>`;
+    const n = sev => findings.filter(x => x.severity === sev).length;
+    const sum = `<p class="cksum" id="ck-summary">${CK_GROUPS.map(([sev, ic, lab]) => {
+      const c = n(sev), word = sev === "not_verifiable" ? "need physical test" : sev === "warn" ? (c === 1 ? "warning" : "warnings") : lab.toLowerCase();
+      return `<span data-sev="${sev}" data-n="${c}">${ic} ${c} ${word}</span>`; }).join("")}</p>`;
+    const groups = CK_GROUPS.map(([sev, ic, lab, cls]) => {
+      const rows = findings.filter(x => x.severity === sev); if (!rows.length) return "";
+      return `<div class="ckgroup ${cls}">${ic} ${esc(lab)} (${rows.length})</div><table><thead><tr><th>Result</th><th>Check</th><th>Basis</th><th>Detail</th></tr></thead><tbody>${
+        rows.map(x => `<tr data-check="${esc(x.id)}" data-severity="${esc(x.severity)}"><td>${chip(x.severity, `${ic} ${lab}`)}</td><td>${esc(x.id)}</td><td><span class="badge ${BASIS_CLS[x.basis] || "assumed"}">${esc(x.basis.replace("_", " "))}</span></td><td>${esc(x.message)}</td></tr>`).join("")
+      }</tbody></table>`;
+    }).join("");
+    return sum + groups + `<p class="hint">${esc(S.lastRun ? S.lastRun.checks.disclaimer : "")}</p>`;
   }
   function renderChecks(r) { $("checks").innerHTML = findingsTable(r.checks.findings); }
 
@@ -542,12 +687,12 @@
     const rec = r.recommendation;
     const el = $("recommendation");
     el.className = "reco " + (rec.key ? "has" : "none");
-    el.innerHTML = rec.key ? `<b>Recommended for ${r.mission === "e2w" ? "the two-wheeler" : "solar storage"}:</b> ${esc(rec.label)}<br><span class="small">${esc(rec.basis)}. ${esc(r.note)}</span><br><span class="small"><b>Next step:</b> ${esc(rec.next_step || "")}</span>`
+    el.innerHTML = rec.key ? `<b>Recommended for ${r.mission === "e2w" ? "the two-wheeler" : "solar storage"}:</b> ${DESIGN_NAMES[rec.key] ? nameTag(rec.key) + " · " : ""}${esc(rec.label)}<br><span class="small">${esc(rec.basis)}. ${esc(r.note)}</span><br><span class="small"><b>Next step:</b> ${esc(rec.next_step || "")}</span>`
       : `<b>${esc(rec.label)}</b><br><span class="small">${esc(rec.basis)}</span>`;
     el.dataset.reco = rec.key || "";
     const e2w = r.mission === "e2w";
     const cols = [
-      ["Design", x => `<b>${esc(x.label)}</b><br><span class="muted small">${esc(x.origin)}</span>`],
+      ["Design", x => DESIGN_NAMES[x.key] ? `<b>${nameTag(x.key)}</b><br><span class="muted small">${esc(configOf(x))} · ${esc(x.origin)}</span>` : `<b>${esc(x.label)}</b><br><span class="muted small">${esc(x.origin)}</span>`],
       ["Status", x => chip(x.status === "REJECTED" ? "fail" : x.status === "PASS" ? "pass" : "warn", x.status)],
       ["Failed constraints", x => x.failed.length ? x.failed.map(i => chip("fail", i)).join(" ") : '<span class="muted">none</span>'],
       ["Score", x => x.score === null ? '<span class="muted">not ranked</span>' : f(x.score, 2), "num"],
@@ -574,7 +719,7 @@
   }
 
   function renderCompareBars(r) {
-    const labels = r.rows.map(x => x.key.replace("option_", "Opt ").replace("baseline", "Base").replace("custom_", "C"));
+    const labels = r.rows.map(x => DESIGN_NAMES[x.key] ? `${dn(x.key).short}\n(${dn(x.key).tag})` : x.key.replace("custom_", "Custom "));
     const colors = r.rows.map(x => x.status === "REJECTED" ? C.cssVar("--fail") : x.key === r.recommendation.key ? C.cssVar("--ok") : C.cssVar("--accent"));
     const specs = [
       ["Pack mass incl. cooling (kg)", r.rows.map(x => x.mass_pack_kg), r.mission === "e2w" ? { y: 15, label: "15 kg target" } : null],

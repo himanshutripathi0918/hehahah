@@ -23,9 +23,9 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
     window.VT3D.seek(t); await new Promise(r => setTimeout(r, 120));
     const v = window.VT3D.viewer, q = s => v.root.querySelector(s);
     const card = side => {
-      const h = q(`[data-side="${side}"]`);
+      const h = q(`.v3-hud[data-side="${side}"]`);
       return { t: parseFloat(h.querySelector(".t").textContent), st: h.querySelector(".st").textContent,
-        marker: parseFloat(h.querySelector(".ramp i").style.left), tmin: v.mods[side === "A" ? 0 : 1].tmin };
+        marker: parseFloat(q(`.lg-bar i[data-side="${side}"]`).style.left), tmin: v.mods[side === "A" ? 0 : 1].tmin };
     };
     return { A: card("A"), B: card("B"), head: q(".v3-delta b").textContent };
   }, t);
@@ -50,7 +50,7 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
   }
   check("headline delta equals the difference of the two card values at every whole minute", !bad.length, bad.slice(0, 3).join(" | ") || `0–${Math.ceil(tmax)} min`);
   check("status badge says 'Above 45 °C charge limit' exactly when the card reads above 45.0 °C", !badges.length, badges.slice(0, 3).join(" | ") || `reference first above 45.0 °C at ${firstAbove} min`);
-  check("legend marker position = (T − tmin) / 15 of the bar width", !markers.length, markers.slice(0, 2).join(" | "));
+  check("shared legend: each pack's marker sits at (T − tmin) / 15 of the bar width", !markers.length, markers.slice(0, 2).join(" | "));
 
   // 2. highest card value over the run = Peak cell temperature KPI (current design), and the same for the reference
   const kpi = await page.evaluate(() => {
@@ -64,9 +64,9 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
     for (const m of v.mods) {
       let best = m.ts[0]; m.ts.forEach(p => { if (p[1] > best[1]) best = p; });
       v.seek(best[0]); await new Promise(r => setTimeout(r, 120));
-      const h = v.root.querySelector(`[data-side="${m.side}"] .t`);
+      const h = v.root.querySelector(`.v3-hud[data-side="${m.side}"] .t`);
       const hottest = Math.max(...m.cells.map(c => c.userData.t));
-      out[m.side] = { card: parseFloat(h.textContent), hottest: Math.round(hottest * 10) / 10, tPeak: best[0] };
+      out[m.side] = { card: parseFloat(h.textContent), hottest: Math.round(hottest * 10) / 10, tPeak: best[0], label: parseFloat(m.hotEl.dataset.t) };
     }
     out.hotspot = Math.round(window.VoltTwin.state.lastRun.layout.t_hottest_c * 10) / 10;
     return out;
@@ -75,6 +75,8 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
     `card ${peaks.B.card} °C at ${peaks.B.tPeak.toFixed(1)} min, KPI ${kpi.kpiText}`);
   check("highest reference card value equals its engine peak", peaks.A.card === kpi.ref, `card ${peaks.A.card} °C, engine ${kpi.ref} °C`);
   check("hottest cell (hover value) at the peak equals the reported hotspot", peaks.B.hottest === peaks.hotspot, `3D ${peaks.B.hottest} °C, hotspot KPI ${peaks.hotspot} °C`);
+  check("pinned hotspot label equals the hottest cell's hover value on both packs", peaks.A.label === peaks.A.hottest && peaks.B.label === peaks.B.hottest,
+    `labels ${peaks.A.label} / ${peaks.B.label} °C, hottest ${peaks.A.hottest} / ${peaks.B.hottest} °C`);
 
   // 3. colours: cells at the same displayed temperature look the same on both packs, and stay inside the ramp
   const col = await page.evaluate(async () => {
@@ -132,6 +134,63 @@ const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); con
   check("paused or seeked frames do not animate (pulse and particles frozen)", same);
 
   if (shots) for (const t of [0, 15, 30, 45, 75, tmax]) { await at(t); await page.locator("#v3d").screenshot({ path: path.join(shots, `3d_t${Math.round(t)}.png`) }); }
+
+
+  // Phase 1 checks: every expected value is read from the run results in the page
+  const p1 = await page.evaluate(async () => {
+    const v = window.VT3D.viewer, S = window.VoltTwin.state, r = S.lastRun, ref = S.ref.run, q = s => document.querySelector(s);
+    const r1 = x => Math.round(x * 10) / 10, out = {};
+    // legend ticks and limit
+    out.ticks = [...v.root.querySelectorAll(".lg-ticks span")].map(e => parseFloat(e.textContent));
+    out.lim = [...v.root.querySelectorAll(".lg-bar u")].map(e => parseFloat(e.style.left));
+    out.tmin = v.mods[0].tmin; out.tChg = v.mods[0].tChg;
+    // default speed
+    out.speed = v.speed; out.spOn = v.root.querySelector("[data-sp].on").dataset.sp;
+        // markers vs engine events
+    out.markers = v.markers.map(m => ({ kind: m.kind, side: m.side, t: m.t }));
+    out.refBlock0 = ref.sim.events.length ? ref.sim.events[0].t_s / 60 : null;
+    out.refStop = ref.sim.stop_time_s / 60; out.curStop = r.sim.stop_time_s / 60;
+    // caption just after the first marker
+    const m0 = v.markers[0]; v.seek(m0.t + 0.02); await new Promise(res => setTimeout(res, 150));
+    out.cap = q(".v3-cap").textContent; out.capOn = q(".v3-cap").classList.contains("on"); out.m0 = m0.text;
+    out.cursor = ["c-t", "c-soc"].map(id => parseFloat(document.getElementById(id).parentElement.querySelector(".ccursor").dataset.x));
+    out.cursorWant = m0.t + 0.02;
+    // headline, KPI delta and strip
+    const dT = (Math.round(r.sim.summary.t_cell_peak_c * 10) - Math.round(ref.sim.summary.t_cell_peak_c * 10)) / 10;
+    out.dT = dT; out.headline = q("#headline").textContent;
+    out.kpiDelta = parseFloat(q("#kpis .kpi:nth-child(2) .dl").dataset.delta);
+    out.range = Math.round(r.kpi.indicative_range_km);
+    out.strip = [...document.querySelectorAll("#cstrip .cs")].map(b => ({ k: b.dataset.design, pk: parseFloat(b.querySelector(".pk").textContent), res: b.querySelector(".res").dataset.result,
+      want: r1(S.others[b.dataset.design].sim.summary.t_cell_peak_c), status: S.others[b.dataset.design].checks.status }));
+    // checks summary vs rows
+    out.sum = [...document.querySelectorAll("#ck-summary span")].map(e => ({ sev: e.dataset.sev, n: +e.dataset.n }));
+    out.rows = Object.fromEntries(["fail", "warn", "pass", "not_verifiable"].map(sv => [sv, r.checks.findings.filter(x => x.severity === sv).length]));
+    out.rowsShown = document.querySelectorAll("#checks tr[data-check]").length; out.nFind = r.checks.findings.length;
+    out.chipsIcon = [...document.querySelectorAll("#checks tr[data-check] .chip")].every(c => /^[✗⚠✓⚑] \S/.test(c.textContent));
+    return out;
+  });
+  check("shared legend has ticks every 5 K from tmin and marks the charge limit at (limit − tmin) / 15",
+    JSON.stringify(p1.ticks) === JSON.stringify([0, 5, 10, 15].map(d => p1.tmin + d)) && Math.abs(p1.lim[0] - (p1.tChg - p1.tmin) / 15 * 100) < 0.01, `ticks ${p1.ticks.join("/")}, limit at ${p1.lim[0]}%`);
+  check("default playback speed is ½×", p1.speed === 0.5 && p1.spOn === "0.5");
+  const rate = await page.evaluate(async () => {  // run-time minutes advanced per wall second at the default speed
+    const v = window.VT3D.viewer; v.seek(0); v.setPlaying(true); const t0 = performance.now(), m0 = v.t;
+    await new Promise(res => setTimeout(res, 1500)); v.setPlaying(false); return { dm: v.t - m0, ds: (performance.now() - t0) / 1000, tmax: v.tmax };
+  });
+  const fullRun = rate.tmax / (rate.dm / rate.ds);
+  check("a full run plays in about 45 s at the default speed", fullRun > 35 && fullRun < 60, `${fullRun.toFixed(1)} s (headless frame timing)`);
+  const mk = k => p1.markers.filter(m => m.kind === k);
+  check("scrubber markers come from engine results (limit crossing, first regen block, both run ends)",
+    mk("cross").some(m => m.side === "A" && m.t <= p1.refBlock0 + 0.01) && (p1.refBlock0 === null || mk("block").some(m => m.side === "A" && Math.abs(m.t - p1.refBlock0) < 1e-6))
+    && mk("end").some(m => m.side === "A" && Math.abs(m.t - p1.refStop) < 1e-6) && mk("end").some(m => m.side === "B" && Math.abs(m.t - p1.curStop) < 1e-6),
+    p1.markers.map(m => `${m.side}:${m.kind}@${m.t.toFixed(1)}`).join(", "));
+  check("caption shows when playback passes a marker", p1.capOn && p1.cap.includes(p1.m0), p1.cap.slice(0, 90));
+  check("chart cursors follow the 3D playhead", p1.cursor.every(x => Math.abs(x - p1.cursorWant) < 1e-6), p1.cursor.join(", "));
+  const dTxt = p1.dT === 0 ? "same peak" : `${Math.abs(p1.dT).toFixed(1)} K ${p1.dT < 0 ? "cooler" : "hotter"}`;
+  check("landing headline uses the run results (peak delta = KPI delta, range)", p1.headline.includes(dTxt) && p1.kpiDelta === p1.dT && p1.headline.includes(`~${p1.range} km`), p1.headline);
+  check("comparison strip: peak and pass/fail from each design's run", p1.strip.length >= 3 && p1.strip.every(x => x.pk === x.want && ((x.status === "REJECTED") === (x.res === "fail"))),
+    p1.strip.map(x => `${x.k} ${x.pk} ${x.res}`).join(", "));
+  check("checks summary counts equal the grouped rows, every status has an icon and text",
+    p1.sum.every(x => x.n === p1.rows[x.sev]) && p1.rowsShown === p1.nFind && p1.chipsIcon, p1.sum.map(x => `${x.sev} ${x.n}`).join(", "));
 
   // 4. the current design never changes without user action
   const designNow = () => page.inputValue("#design");

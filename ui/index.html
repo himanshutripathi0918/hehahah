@@ -6,7 +6,7 @@
 <title>VoltTwin | TELIPORT Season 4 — Team OceanX</title>
 <meta name="theme-color" content="#1268B3">
 <link rel="icon" href="public/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=p0-2026-12-05">
+<link rel="stylesheet" href="styles.css?v=p1-2026-12-05">
 </head>
 <body>
 <header class="topbar">
@@ -20,7 +20,7 @@
     </svg>
     <div>
       <h1>VoltTwin <span class="sep" aria-hidden="true">|</span> <span class="event">TELIPORT Season 4 — Team OceanX</span></h1>
-      <p>Virtual battery module twin · 48 V-class, ~2 kWh · Case Study 2 · <span id="ui-version">UI 3D · Phase 0</span></p>
+      <p>Virtual battery module twin · 48 V-class, ~2 kWh · Case Study 2 · <span id="ui-version">UI 3D · Phase 1</span></p>
     </div>
   </div>
   <div class="mission" role="tablist" aria-label="Mission preset">
@@ -94,11 +94,12 @@
     <!-- SIMULATION -->
     <section class="panel active" id="panel-sim">
       <div class="verdict" id="verdict"><span class="muted">Running the mission…</span></div>
+      <div class="cstrip" id="cstrip" aria-label="All designs under the same inputs"></div>
       <div class="kpis" id="kpis"></div>
       <section class="card v3card" id="v3-card">
         <div class="btnrow between"><h3>3D ride playback <span class="muted small">current design vs reference, from this run</span></h3><span class="muted small" id="v3-status"></span></div>
         <div id="v3d"></div>
-        <p class="hint">Colours are estimated from a simplified (lumped) thermal model, not CFD. Cooling values are assumed until bench data exists. Drag to rotate, scroll to zoom, hover a cell for its temperature.</p>
+        <p class="hint">Colours are estimated from a simplified (lumped) thermal model, not CFD. Cooling values are assumed until bench data exists. Strip under the timeline: pack current of the current design (up = discharge, down = regen), coloured by its cell temperature; thin band = reference design's temperature. The engine's drive cycle is current-based, so there is no speed trace. Diamonds mark engine events; click one to jump there. Drag to rotate, scroll to zoom, hover a cell for its temperature.</p>
       </section>
       <div class="charts">
         <figure class="chart"><figcaption>Cell temperature vs limits (°C, lumped)</figcaption><canvas id="c-t"></canvas></figure>
@@ -238,8 +239,8 @@
   </main>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="charts.js?v=p0-2026-12-05"></script>
-<script src="vt3d.bundle.js?v=p0-2026-12-05"></script>
-<script src="app.js?v=p0-2026-12-05"></script>
+<script src="charts.js?v=p1-2026-12-05"></script>
+<script src="vt3d.bundle.js?v=p1-2026-12-05"></script>
+<script src="app.js?v=p1-2026-12-05"></script>
 </body>
 </html>
